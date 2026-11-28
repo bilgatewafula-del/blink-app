@@ -49,20 +49,20 @@ function usePrefersReducedMotion() {
 
 function PostSkeleton() {
   return (
-    <div className="bg-white border border-[#DDE1F0] rounded-[20px] mx-3 mb-3 p-4 animate-pulse">
+    <div className="bl-card rounded-[20px] mx-3 mb-3 p-4 animate-pulse">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-[#EEF0F8] flex-shrink-0" />
+        <div className="w-11 h-11 rounded-full bl-skel flex-shrink-0" />
         <div className="flex-1 space-y-2">
-          <div className="h-3 w-32 rounded-full bg-[#EEF0F8]" />
-          <div className="h-2.5 w-20 rounded-full bg-[#F3F4FA]" />
+          <div className="h-3 w-32 rounded-full bl-skel" />
+          <div className="h-2.5 w-20 rounded-full bl-skel opacity-70" />
         </div>
       </div>
       <div className="mt-3 space-y-2">
-        <div className="h-3 w-full rounded-full bg-[#EEF0F8]" />
-        <div className="h-3 w-4/5 rounded-full bg-[#EEF0F8]" />
+        <div className="h-3 w-full rounded-full bl-skel" />
+        <div className="h-3 w-4/5 rounded-full bl-skel" />
       </div>
-      <div className="mt-3 h-40 rounded-2xl bg-[#F3F4FA]" />
-      <div className="mt-3 h-11 rounded-2xl bg-[#E4E8F5]" />
+      <div className="mt-3 h-40 rounded-2xl bl-skel opacity-80" />
+      <div className="mt-3 h-8 rounded-full bl-skel opacity-60" />
     </div>
   );
 }
@@ -534,7 +534,7 @@ export default function Home() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#E2E6F5] pb-24">
+    <div className="min-h-screen bl-page bl-dark pb-24">
       <Drawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       {/* Toast */}
@@ -595,8 +595,8 @@ export default function Home() {
       {/* ── Community feed heading + filters ── */}
       <div className="px-3 pt-6 pb-3">
         <div className="flex items-center gap-2 px-1 mb-2.5">
-          <Flame size={20} className="text-[#D97706]" />
-          <h2 className="text-[#111827] font-bold text-[19px] leading-none">Community Feed</h2>
+          <Flame size={22} className="text-[#FB923C]" />
+          <h2 className="bl-text font-extrabold text-[20px] leading-none tracking-tight">Community Feed</h2>
         </div>
         <div className="flex gap-2 overflow-x-auto scrollbar-none" role="tablist" aria-label="Feed filters">
           {tabs.map(tab => (
@@ -605,10 +605,8 @@ export default function Home() {
               role="tab"
               aria-selected={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={'flex-shrink-0 px-4 py-2 rounded-xl text-[14px] font-semibold transition-colors active:scale-95 ' +
-                (activeTab === tab.key
-                  ? 'bg-[#7C3AED] text-white'
-                  : 'bg-[#EDE9FE] text-[#5B21B6] border border-[#DDD6FE]')}
+              className={'flex-shrink-0 px-4 py-2 rounded-full text-[14px] font-semibold transition-colors active:scale-95 ' +
+                (activeTab === tab.key ? 'bl-chip-on' : 'bl-chip')}
             >
               {tab.label}
             </button>
@@ -617,9 +615,9 @@ export default function Home() {
       </div>
 
       {isOffline && (
-        <div className="mx-4 mt-3 flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-2xl px-4 py-3">
-          <WifiOff size={16} className="text-red-600 flex-shrink-0" />
-          <p className="text-red-600 text-sm font-semibold flex-1">You're offline — showing cached content</p>
+        <div className="mx-4 mt-3 flex items-center gap-3 bl-error rounded-2xl px-4 py-3">
+          <WifiOff size={16} className="bl-err-text flex-shrink-0" />
+          <p className="bl-err-text text-sm font-semibold flex-1">You're offline — showing cached content</p>
         </div>
       )}
 
@@ -641,7 +639,7 @@ export default function Home() {
         className="overflow-hidden flex items-center justify-center transition-all"
         style={{ height: isPulling || refreshing ? Math.max(pullDist, refreshing ? 44 : 0) : 0 }}
       >
-        <div className={`flex items-center gap-2 text-sm ${pullDist >= PULL_THRESHOLD || refreshing ? 'text-[#7C3AED]' : 'text-[#64748B]'}`}>
+        <div className={`flex items-center gap-2 text-sm ${pullDist >= PULL_THRESHOLD || refreshing ? 'text-[#A78BFA]' : 'bl-meta'}`}>
           <RefreshCw size={14} className={refreshing && !reducedMotion ? 'animate-spin' : ''} />
           <span>{refreshing ? 'Refreshing...' : pullDist >= PULL_THRESHOLD ? 'Release to refresh' : 'Pull to refresh'}</span>
         </div>
@@ -653,20 +651,20 @@ export default function Home() {
         onTouchEnd={handleTouchEnd}
       >
         {fetchError && !loading && (
-          <div className="mx-4 mt-4 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl">
-            <p className="text-red-600 text-sm font-semibold mb-1">Feed couldn't load</p>
-            <p className="text-red-600/70 text-xs mb-3 leading-relaxed">{fetchError}</p>
+          <div className="mx-4 mt-4 p-4 bl-error rounded-2xl">
+            <p className="bl-err-text text-sm font-semibold mb-1">Feed couldn't load</p>
+            <p className="bl-err-text opacity-80 text-xs mb-3 leading-relaxed">{fetchError}</p>
             <div className="flex gap-2">
               <button
                 onClick={() => { setFetchError(''); setPage(0); loadPosts(0, true); }}
-                className="flex items-center gap-1.5 text-xs font-bold text-[#6D28D9]"
+                className="flex items-center gap-1.5 text-xs font-bold bl-link"
               >
                 <RefreshCw size={12} /> Try again
               </button>
               {fetchError.includes('sign') && (
                 <button
                   onClick={() => navigate('/login')}
-                  className="text-xs font-bold text-orange-700 ml-3"
+                  className="text-xs font-bold bl-err-text ml-3"
                 >
                   Sign in again →
                 </button>
@@ -681,11 +679,11 @@ export default function Home() {
 
         {!loading && !fetchError && posts.length === 0 && (
           <div className="flex flex-col items-center justify-center mt-20 gap-4 px-6">
-            <Users size={46} className="text-[#64748B] mx-auto" />
-            <h2 className="text-[#111827] font-bold text-xl text-center">
+            <Users size={46} className="bl-meta mx-auto" />
+            <h2 className="bl-text font-bold text-xl text-center">
               {activeTab === 'following' ? 'Nothing in your feed yet' : 'No posts yet'}
             </h2>
-            <p className="text-[#64748B] text-sm text-center">
+            <p className="bl-sub text-sm text-center">
               {activeTab === 'following' ? 'Follow people to see their posts here.' : 'Be the first to post!'}
             </p>
             <div className="flex gap-3">
@@ -694,7 +692,7 @@ export default function Home() {
                 Find people
               </button>
               <button onClick={() => navigate('/create')}
-                className="bg-[#F1F5F9] text-[#111827] px-5 py-2.5 rounded-full font-bold text-sm border border-[#E2E8F0] active:scale-95 transition-transform">
+                className="bl-chip px-5 py-2.5 rounded-full font-bold text-sm active:scale-95 transition-transform">
                 Create post
               </button>
             </div>
@@ -708,13 +706,13 @@ export default function Home() {
             ))}
             <div ref={loadMoreRef} className="flex justify-center py-6 min-h-[60px]">
               {loadingMore && (
-                <div className="flex items-center gap-2 text-[#64748B]">
-                  <div className={`w-5 h-5 border-2 border-[#7C3AED] border-t-transparent rounded-full ${reducedMotion ? '' : 'animate-spin'}`} />
+                <div className="flex items-center gap-2 bl-meta">
+                  <div className={`w-5 h-5 border-2 border-[#8B5CF6] border-t-transparent rounded-full ${reducedMotion ? '' : 'animate-spin'}`} />
                   <span className="text-sm">Loading more...</span>
                 </div>
               )}
               {!hasMore && !loadingMore && (
-                <p className="text-[#64748B] text-xs">You're all caught up</p>
+                <p className="bl-meta text-[13px]">You're all caught up</p>
               )}
             </div>
           </>
@@ -726,9 +724,9 @@ export default function Home() {
         <button
           onClick={scrollToTop}
           aria-label="Scroll to top"
-          className="fixed bottom-40 right-4 w-11 h-11 rounded-full bg-[#F1F5F9] backdrop-blur border border-[#E2E8F0] flex items-center justify-center shadow-lg z-20 active:scale-95 transition-transform"
+          className="fixed bottom-40 right-4 w-11 h-11 rounded-full bl-raised flex items-center justify-center shadow-lg z-20 active:scale-95 transition-transform"
         >
-          <ChevronUp size={20} className="text-[#111827]" />
+          <ChevronUp size={20} className="bl-text" />
         </button>
       )}
 

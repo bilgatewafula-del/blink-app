@@ -13,7 +13,7 @@ import { Spinner } from './ui';
 
 const LOOK = {
   none:        { label: 'Follow',      Icon: UserPlus,  cls: 'bg-[#7C3AED] text-white   hover:bg-[#6D28D9]' },
-  following:   { label: 'Following',   Icon: UserCheck, cls: 'bg-[#F1F5F9] text-[#111827] border border-[#E2E8F0] hover:bg-[#F1F5F9]' },
+  following:   { label: 'Following',   Icon: UserCheck, cls: 'bl-raised bl-text hover:opacity-90' },
   follow_back: { label: 'Follow Back', Icon: UserPlus,  cls: 'bg-[#7C3AED] text-white  ' },
   friends:     { label: 'Friends',     Icon: Users2,    cls: 'bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/40 hover:bg-[#10B981]/15' },
 };

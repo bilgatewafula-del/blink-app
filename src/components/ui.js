@@ -19,8 +19,8 @@ export function EmptyState({ icon: Icon, title, text, color = '#7C3AED', childre
   return (
     <div className={'flex flex-col items-center text-center px-8 py-14 ' + className}>
       <IconTile icon={Icon} color={color} size={64} iconSize={30} round={20} />
-      <p className={'font-bold text-[17px] mt-4 ' + (dark ? 'text-white' : 'text-[#111827]')}>{title}</p>
-      {text && <p className={'text-sm mt-1.5 max-w-[280px] leading-snug ' + (dark ? 'text-[#64748B]' : 'text-[#64748B]')}>{text}</p>}
+      <p className={'font-bold text-[17px] mt-4 ' + (dark ? 'text-white' : 'bl-text')}>{title}</p>
+      {text && <p className={'text-sm mt-1.5 max-w-[280px] leading-snug ' + (dark ? 'text-[#64748B]' : 'bl-sub')}>{text}</p>}
       {children && <div className="mt-5 flex gap-3">{children}</div>}
     </div>
   );

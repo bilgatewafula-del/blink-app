@@ -58,7 +58,7 @@ const HashtagFeed = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#E6E9F6] pb-24">
+    <div className="min-h-screen bl-page bl-dark pb-24">
       {/* Top bar */}
       <div className="sticky top-0 z-20 bg-[#11152E] px-4 py-3">
         <div className="flex items-center gap-3 mb-3">
@@ -109,11 +109,11 @@ const HashtagFeed = () => {
         </div>
       ) : posts.length === 0 ? (
         <div className="flex flex-col items-center justify-center mt-20 gap-4 px-6">
-          <div className="w-16 h-16 bg-[#7C3AED]/20 rounded-full flex items-center justify-center">
-            <Hash size={28} className="text-[#6D28D9]" />
+          <div className="w-16 h-16 bg-[#8B5CF6]/20 rounded-full flex items-center justify-center">
+            <Hash size={28} className="bl-link" />
           </div>
-          <h2 className="text-[#111827] font-bold text-xl text-center">No posts yet</h2>
-          <p className="text-[#64748B] text-sm text-center">
+          <h2 className="bl-text font-bold text-xl text-center">No posts yet</h2>
+          <p className="bl-sub text-sm text-center">
             Be the first to use #{tag} in a post.
           </p>
           <button
@@ -124,7 +124,7 @@ const HashtagFeed = () => {
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-[#E2E8F0]">
+        <div className="pt-3">
           {posts.map((post) => (
             <PostCard
               key={post.id}

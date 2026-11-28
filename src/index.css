@@ -219,3 +219,49 @@ button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {
 }
 .bottom-nav button:focus-visible { outline-color: #FFFFFF; }
 button:disabled { cursor: not-allowed; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   B-LINK FEED THEME — "Midnight"
+   Colour tokens used by Home, Discover, hashtag pages and the post card.
+   :root = light values (so PostCard on Profile etc. keeps working);
+   .bl-dark switches a whole screen to the Midnight palette.
+   Contrast (text on card): primary 13:1 · secondary 8:1 · meta 5.5:1 (WCAG AA+).
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --bl-page: #E6E9F6;  --bl-card: #FFFFFF;  --bl-raised: #F4F6FC;  --bl-line: #DDE1F0;
+  --bl-text: #0F172A;  --bl-sub: #475569;   --bl-meta: #64748B;    --bl-link: #6D28D9;
+  --bl-like: #E11D48;  --bl-repost: #059669; --bl-save: #D97706;   --bl-hover: rgba(17,21,46,.06);
+  --bl-chip-bg: #EDE9FE; --bl-chip-text: #5B21B6; --bl-skel: #E7EAF6;
+  --bl-story-a: #F5F3FF; --bl-story-b: #FFF1F2;
+  --bl-err-bg: rgba(239,68,68,.10); --bl-err-line: rgba(239,68,68,.28); --bl-err: #B91C1C;
+  --bl-shadow: 0 1px 2px rgba(17,21,46,.04), 0 6px 18px rgba(17,21,46,.07);
+}
+.bl-dark {
+  --bl-page: #0A0D1C;  --bl-card: #151A33;  --bl-raised: #1E2445;  --bl-line: #2B3260;
+  --bl-text: #F3F5FB;  --bl-sub: #B8C1DA;   --bl-meta: #8F9BBC;    --bl-link: #B79DFF;
+  --bl-like: #FF4D79;  --bl-repost: #2DD4A0; --bl-save: #FBBF24;   --bl-hover: rgba(255,255,255,.07);
+  --bl-chip-bg: #1E2445; --bl-chip-text: #D5DBEE; --bl-skel: #232A52;
+  --bl-story-a: #1D1846; --bl-story-b: #2B1738;
+  --bl-err-bg: rgba(248,113,113,.12); --bl-err-line: rgba(248,113,113,.38); --bl-err: #FCA5A5;
+  --bl-shadow: 0 0 0 1px rgba(255,255,255,.02), 0 10px 26px rgba(0,0,0,.38);
+  color-scheme: dark;
+}
+.bl-page   { background: var(--bl-page); color: var(--bl-text); }
+.bl-card   { background: var(--bl-card); border: 1px solid var(--bl-line); box-shadow: var(--bl-shadow); }
+.bl-raised { background: var(--bl-raised); border: 1px solid var(--bl-line); }
+.bl-text   { color: var(--bl-text); }
+.bl-sub    { color: var(--bl-sub); }
+.bl-meta   { color: var(--bl-meta); }
+.bl-link   { color: var(--bl-link); }
+.bl-bline  { border-color: var(--bl-line); }
+.bl-divider-t { border-top: 1px solid var(--bl-line); }
+.bl-divider-b { border-bottom: 1px solid var(--bl-line); }
+.bl-hover:hover, .bl-hover:active { background: var(--bl-hover); }
+.bl-chip   { background: var(--bl-chip-bg); color: var(--bl-chip-text); border: 1px solid var(--bl-line); }
+.bl-chip-on { background: #7C3AED; color: #fff; border: 1px solid #7C3AED; box-shadow: 0 4px 12px rgba(124,58,237,.35); }
+.bl-skel   { background: var(--bl-skel); }
+.bl-error  { background: var(--bl-err-bg); border: 1px solid var(--bl-err-line); }
+.bl-err-text { color: var(--bl-err); }
+.bl-story-card { background: linear-gradient(135deg, var(--bl-story-a) 0%, var(--bl-story-b) 100%); border: 1px solid var(--bl-line); }
+.bl-act    { color: var(--bl-sub); }
+.bl-act:hover { background: var(--bl-hover); }

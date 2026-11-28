@@ -59,12 +59,12 @@ const REACTIONS = [
 function RichCaption({ text, onHashtag, onMention }) {
   if (!text) return null;
   return (
-    <p className="text-[#111827] text-[16px] leading-relaxed break-words whitespace-pre-wrap">
+    <p className="bl-text text-[16px] leading-[1.55] break-words whitespace-pre-wrap">
       {text.split(/(#\w+|@\w+(?:\.\w+)*)/g).map((p, i) => {
         if (p.startsWith('#'))
-          return <button key={i} onClick={e => { e.stopPropagation(); onHashtag(p.slice(1)); }} className="text-[#6D28D9] hover:underline font-medium">{p}</button>;
+          return <button key={i} onClick={e => { e.stopPropagation(); onHashtag(p.slice(1)); }} className="bl-link hover:underline font-semibold">{p}</button>;
         if (p.startsWith('@'))
-          return <button key={i} onClick={e => { e.stopPropagation(); onMention(p.slice(1)); }} className="text-[#6D28D9] hover:underline font-medium">{p}</button>;
+          return <button key={i} onClick={e => { e.stopPropagation(); onMention(p.slice(1)); }} className="bl-link hover:underline font-semibold">{p}</button>;
         return <span key={i}>{p}</span>;
       })}
     </p>
@@ -79,7 +79,7 @@ const MAX_IMG_ASPECT = 1.91;  // widest a feed image gets
 
 function Tile({ src, onTap, children, className = '' }) {
   return (
-    <div className={'relative overflow-hidden bg-[#EEF0F8] cursor-pointer ' + className} onClick={onTap}>
+    <div className={'relative overflow-hidden bl-skel cursor-pointer ' + className} onClick={onTap}>
       <img src={feedImageUrl(src, 800)} alt="" loading="lazy" decoding="async"
         className="absolute inset-0 w-full h-full object-cover" draggable={false} />
       {children}
@@ -92,7 +92,7 @@ function SingleImage({ src, onTap }) {
   // bars around it and nothing gets awkwardly cropped.
   const [aspect, setAspect] = useState(4 / 3);
   return (
-    <div className="relative overflow-hidden bg-[#EEF0F8] cursor-pointer" style={{ aspectRatio: aspect }} onClick={onTap}>
+    <div className="relative overflow-hidden bl-skel cursor-pointer" style={{ aspectRatio: aspect }} onClick={onTap}>
       <img src={feedImageUrl(src, 800)} alt="" loading="lazy" decoding="async" draggable={false}
         onLoad={(e) => {
           const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
@@ -130,7 +130,7 @@ function MediaGrid({ images, onImageClick, onDoubleTapLike }) {
   const shown = images.slice(0, 4);
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#E2E6F3]">
+    <div className="relative overflow-hidden rounded-2xl border bl-bline">
       {n === 1 && <SingleImage src={images[0]} onTap={tap(0)} />}
 
       {n === 2 && (
@@ -275,14 +275,14 @@ function VideoPlayer({ src, poster, duration }) {
   const fmtDur = (s) => s ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}` : '';
 
   if (error) return (
-    <div className="w-full bg-black/40 rounded-2xl flex items-center justify-center gap-2 py-10 border border-[#E2E8F0]">
+    <div className="w-full bg-black/40 rounded-2xl flex items-center justify-center gap-2 py-10 border bl-bline">
       <AlertTriangle size={18} className="text-red-600" />
-      <span className="text-[#64748B] text-sm">Video unavailable</span>
+      <span className="bl-meta text-sm">Video unavailable</span>
     </div>
   );
 
   return (
-    <div ref={containerRef} className="relative rounded-2xl overflow-hidden bg-black border border-[#E2E8F0]"
+    <div ref={containerRef} className="relative rounded-2xl overflow-hidden bg-black border bl-bline"
       style={{ aspectRatio: aspect, maxHeight: '600px' }}>
       <video
         ref={videoRef}
@@ -351,19 +351,19 @@ function QuotedPost({ quotedPost, navigate }) {
   const a    = quotedPost.users;
   const imgs = quotedPost.media_urls || [];
   return (
-    <div className="border border-[#E2E6F3] rounded-2xl p-3 bg-[#F8F9FD] cursor-pointer active:bg-[#F1F3FA] transition-colors"
+    <div className="bl-raised rounded-2xl p-3 cursor-pointer active:opacity-90 transition-opacity"
       onClick={e => { e.stopPropagation(); navigate('/post/' + quotedPost.id); }}>
       <div className="flex items-center gap-1.5 mb-1 flex-wrap">
         {a?.avatar_url
           ? <img loading="lazy" decoding="async" src={a.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover flex-shrink-0" />
           : <div className="w-5 h-5 rounded-full bg-[#7C3AED] flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0">{a?.display_name?.[0]?.toUpperCase()}</div>
         }
-        <span className="text-[#111827] font-bold text-[13px] truncate max-w-[100px]">{a?.display_name}</span>
+        <span className="bl-text font-bold text-[14px] truncate max-w-[110px]">{a?.display_name}</span>
         {a?.is_verified && <VerifiedBadge size={14} />}
-        <span className="text-[#64748B] text-[12px]">@{a?.username}</span>
-        <span className="text-[#64748B] text-[12px]">· {formatTime(quotedPost.created_at)}</span>
+        <span className="bl-meta text-[12.5px]">@{a?.username}</span>
+        <span className="bl-meta text-[12.5px]">· {formatTime(quotedPost.created_at)}</span>
       </div>
-      {quotedPost.caption && <p className="text-[#64748B] text-[13px] leading-snug line-clamp-3 mb-1">{quotedPost.caption}</p>}
+      {quotedPost.caption && <p className="bl-sub text-[14px] leading-snug line-clamp-3 mb-1">{quotedPost.caption}</p>}
       {imgs.length > 0 && <img src={imgs[0]} alt="" className="w-full object-cover rounded-xl" style={{ maxHeight:160 }} loading="lazy" />}
       {quotedPost.video_url && !imgs.length && (
         <div className="w-full bg-[#11152E] rounded-xl flex items-center justify-center gap-2 py-4">
@@ -912,26 +912,26 @@ function PostCard({
       )}
 
       <div
-        className="bg-white border border-[#DDE1F0] rounded-[20px] mx-3 mb-3 shadow-[0_1px_2px_rgba(17,21,46,0.04),0_6px_18px_rgba(17,21,46,0.07)] cursor-pointer relative"
+        className="bl-card rounded-[20px] mx-3 mb-3 cursor-pointer relative overflow-visible"
         onClick={() => navigate('/post/' + post.id)}
       >
         {post.is_pinned && (
           <div className="flex items-center gap-1.5 px-4 pt-3">
-            <Pin size={12} className="text-[#64748B]" />
-            <span className="text-[#64748B] text-xs font-medium">Pinned post</span>
+            <Pin size={13} className="bl-meta" />
+            <span className="bl-meta text-[13px] font-medium">Pinned post</span>
           </div>
         )}
 
         {post.is_boosted && (
           <div className="flex items-center gap-1.5 px-4 pt-3">
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#7C3AED]/15 text-[#6D28D9] border border-[#7C3AED]/25"><Zap size={10} className="inline -mt-0.5 mr-0.5" />Promoted</span>
+            <span className="bl-chip text-[11px] font-bold px-2.5 py-0.5 rounded-full"><Zap size={10} className="inline -mt-0.5 mr-0.5" />Promoted</span>
           </div>
         )}
 
         {isRepost && !post.is_pinned && !post.is_boosted && (
           <div className="flex items-center gap-1.5 px-4 pt-3 pb-0">
-            <Repeat2 size={13} className="text-[#64748B]" />
-            <span className="text-[#64748B] text-xs font-medium">{author?.display_name} reposted</span>
+            <Repeat2 size={14} className="bl-meta" />
+            <span className="bl-meta text-[13px] font-medium">{author?.display_name} reposted</span>
           </div>
         )}
 
@@ -939,20 +939,20 @@ function PostCard({
         <div className="flex items-center gap-3 px-4 pt-3.5">
           <button onClick={e => { e.stopPropagation(); navigate('/profile/' + author?.username); }}
             aria-label={'Open ' + (author?.display_name || 'profile')} className="flex-shrink-0">
-            <Avatar url={author?.avatar_url} name={author?.display_name} size={10} />
+            <Avatar url={author?.avatar_url} name={author?.display_name} size={11} />
           </button>
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <button onClick={e => { e.stopPropagation(); navigate('/profile/' + author?.username); }}
-                className="text-[#111827] font-bold text-[15px] leading-tight hover:underline truncate min-w-0">
+                className="bl-text font-bold text-[16px] leading-tight hover:underline truncate min-w-0">
                 {author?.display_name}
               </button>
               {author?.is_verified && <span className="flex-shrink-0 inline-flex"><VerifiedBadge size={15} /></span>}
-              {author?.role === 'blink' && <Crown size={13} className="flex-shrink-0 text-[#B45309]" fill="#FFD700" fillOpacity={0.25} />}
-              {author?.role === 'admin' && <ShieldCheck size={13} className="flex-shrink-0 text-[#6D28D9]" />}
+              {author?.role === 'blink' && <Crown size={14} className="flex-shrink-0 text-[#F59E0B]" fill="#FFD700" fillOpacity={0.25} />}
+              {author?.role === 'admin' && <ShieldCheck size={14} className="flex-shrink-0 text-[#8B5CF6]" />}
             </div>
-            <div className="flex items-center gap-1.5 text-[12.5px] text-[#64748B] leading-tight mt-0.5 min-w-0">
+            <div className="flex items-center gap-1.5 text-[13px] bl-meta leading-tight mt-1 min-w-0">
               <span className="truncate min-w-0">@{author?.username}</span>
               <span className="flex-shrink-0">·</span>
               <span className="whitespace-nowrap flex-shrink-0">{formatTime(post.created_at)}</span>
@@ -963,14 +963,14 @@ function PostCard({
           <button
             onClick={e => { e.stopPropagation(); setShowOptionsMenu(true); }}
             aria-label="Post options"
-            className="text-[#64748B] hover:text-[#111827] w-9 h-9 -mr-2 rounded-full hover:bg-[#F1F5F9] active:bg-[#E8EBF5] transition-colors flex-shrink-0 flex items-center justify-center"
+            className="bl-meta bl-hover w-10 h-10 -mr-2 rounded-full transition-colors flex-shrink-0 flex items-center justify-center"
           >
             <MoreHorizontal size={18} />
           </button>
         </div>
 
         {/* ── Body: caption, quote, video, images — all aligned to the same left/right edges ── */}
-        <div className="px-4 pt-3 pb-3 flex flex-col gap-2.5 min-w-0">
+        <div className="px-4 pt-3 pb-2.5 flex flex-col gap-3 min-w-0">
           {post.caption && !isRepost && isColoredTextPost(post) && (
             <TextPost text={post.caption} bg={post.bg_color}
               onHashtag={t => navigate('/hashtag/' + t)} onMention={u => navigate('/profile/' + u)} />
@@ -1010,97 +1010,105 @@ function PostCard({
           )}
 
           {post.location && (
-            <p className="text-[#64748B] text-xs flex items-center gap-1"><MapPin size={12} /> {post.location}</p>
+            <p className="bl-meta text-[13px] flex items-center gap-1"><MapPin size={13} /> {post.location}</p>
           )}
 
           {post.comments_disabled && (
-            <p className="text-[#64748B] text-xs flex items-center gap-1">
-              <MessageSquareOff size={11} /> Comments are turned off
+            <p className="bl-meta text-[13px] flex items-center gap-1">
+              <MessageSquareOff size={12} /> Comments are turned off
             </p>
           )}
         </div>
 
-        {/* One Chats-blue action card: comment · repost · like · views · save · share, all on one line */}
-        <div className="px-3 pb-3" onClick={e => e.stopPropagation()}>
-          <div className="flex items-stretch rounded-2xl bg-[#0284C7] px-1 shadow-[0_2px_8px_rgba(2,132,199,0.25)]">
-            <button onClick={() => setCommentsOpen(true)}
-              aria-label="Comment"
-              className="flex-1 flex items-center justify-center gap-1.5 text-white px-1 py-3 active:opacity-70 disabled:opacity-50"
-              disabled={post.comments_disabled}>
-              <MessageCircle size={19} />
-              {(post.comments_count||0) > 0 && <span className="text-[13px] font-semibold">{formatNumber(post.comments_count)}</span>}
-            </button>
+        {/* Action row: like · comment · repost · views on the left, save · share on the right.
+            Neutral icons with colour only when active (like = rose, repost = green, saved = amber) — the standard social pattern. */}
+        <div className="mx-4 bl-divider-t" onClick={e => e.stopPropagation()}>
+          <div className="flex items-center justify-between py-1">
+            <div className="flex items-center -ml-2.5">
+              <div className="relative">
+                {showReactionPicker && (
+                  <div className="absolute bottom-12 left-0 bg-white border border-[#E2E8F0] rounded-full px-2 py-2 flex gap-1 z-30 shadow-2xl" style={{ minWidth:'max-content' }}>
+                    {REACTIONS.map(r => (
+                      <button key={r.type} onClick={() => handleLike(r.type)}
+                        className="text-lg hover:scale-125 transition-transform w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#F1F5F9]">
+                        {r.emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  onClick={e => { e.stopPropagation(); if (pressed.current) { pressed.current = false; return; } handleLike(reaction||'like'); }}
+                  onMouseDown={() => { pressed.current = false; longPressTimer.current = setTimeout(() => { pressed.current = true; setShowReactionPicker(true); }, 500); }}
+                  onMouseUp={() => clearTimeout(longPressTimer.current)}
+                  onMouseLeave={() => clearTimeout(longPressTimer.current)}
+                  onTouchStart={e => { e.stopPropagation(); pressed.current = false; longPressTimer.current = setTimeout(() => { pressed.current = true; navigator.vibrate?.(10); setShowReactionPicker(true); }, 450); }}
+                  onTouchEnd={() => clearTimeout(longPressTimer.current)}
+                  onTouchMove={() => clearTimeout(longPressTimer.current)}
+                  onContextMenu={e => e.preventDefault()}
+                  aria-label="Like" aria-pressed={!!liked}
+                  className="bl-act flex items-center gap-1.5 h-11 px-2.5 rounded-full active:scale-95 transition-all"
+                  style={liked ? { color: 'var(--bl-like)' } : undefined}>
+                  {liked && reaction
+                    ? <span className="text-[20px] leading-none">{getReactionEmoji()}</span>
+                    : <Heart size={21} fill={liked ? 'currentColor' : 'none'} strokeWidth={2.1} />
+                  }
+                  {likesCount > 0 && <span className="text-[13.5px] font-semibold tabular-nums">{formatNumber(likesCount)}</span>}
+                </button>
+              </div>
 
-            <div className="relative flex-1 flex justify-center">
-              {showRepostMenu && (
-                <div className="absolute bottom-11 left-0 bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden z-30 shadow-2xl" style={{ minWidth:180 }}>
-                  <button onClick={handleDirectRepost}
-                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[#F8FAFC] text-sm border-b border-[#E2E8F0]"
-                    style={{ color: reposted ? '#10B981':'#111827' }}>
-                    <Repeat2 size={16} style={{ color: reposted?'#10B981':'#64748B' }} />
-                    {reposted ? 'Undo Repost' : 'Repost'}
-                  </button>
-                  <button onClick={() => { setShowRepostMenu(false); setShowQuoteModal(true); }}
-                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[#F8FAFC] text-[#111827] text-sm">
-                    <Quote size={16} className="text-[#64748B]" /> Quote
-                  </button>
-                </div>
-              )}
-              <button onClick={e => { e.stopPropagation(); setShowRepostMenu(!showRepostMenu); setShowReactionPicker(false); }}
-                aria-label="Repost"
-                className={'flex items-center justify-center gap-1.5 px-1 py-3 active:opacity-70 ' + (reposted ? 'text-[#BBF7D0]' : 'text-white')}>
-                <Repeat2 size={19} strokeWidth={reposted ? 2.8 : 2} />
-                {repostCount > 0 && <span className="text-[13px] font-semibold">{formatNumber(repostCount)}</span>}
+              <button onClick={() => setCommentsOpen(true)}
+                aria-label="Comment"
+                className="bl-act flex items-center gap-1.5 h-11 px-2.5 rounded-full active:scale-95 transition-all disabled:opacity-40"
+                disabled={post.comments_disabled}>
+                <MessageCircle size={21} strokeWidth={2.1} />
+                {(post.comments_count||0) > 0 && <span className="text-[13.5px] font-semibold tabular-nums">{formatNumber(post.comments_count)}</span>}
               </button>
-            </div>
 
-            <div className="relative flex-1 flex justify-center">
-              {showReactionPicker && (
-                <div className="absolute bottom-11 left-0 bg-white border border-[#E2E8F0] rounded-full px-2 py-2 flex gap-1 z-30 shadow-2xl" style={{ minWidth:'max-content' }}>
-                  {REACTIONS.map(r => (
-                    <button key={r.type} onClick={() => handleLike(r.type)}
-                      className="text-lg hover:scale-125 transition-transform w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#F1F5F9]">
-                      {r.emoji}
+              <div className="relative">
+                {showRepostMenu && (
+                  <div className="absolute bottom-12 left-0 bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden z-30 shadow-2xl" style={{ minWidth:180 }}>
+                    <button onClick={handleDirectRepost}
+                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[#F8FAFC] text-sm border-b border-[#E2E8F0]"
+                      style={{ color: reposted ? '#059669':'#111827' }}>
+                      <Repeat2 size={16} style={{ color: reposted?'#059669':'#64748B' }} />
+                      {reposted ? 'Undo Repost' : 'Repost'}
                     </button>
-                  ))}
-                </div>
-              )}
+                    <button onClick={() => { setShowRepostMenu(false); setShowQuoteModal(true); }}
+                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[#F8FAFC] text-[#111827] text-sm">
+                      <Quote size={16} className="text-[#64748B]" /> Quote
+                    </button>
+                  </div>
+                )}
+                <button onClick={e => { e.stopPropagation(); setShowRepostMenu(!showRepostMenu); setShowReactionPicker(false); }}
+                  aria-label="Repost" aria-pressed={!!reposted}
+                  className="bl-act flex items-center gap-1.5 h-11 px-2.5 rounded-full active:scale-95 transition-all"
+                  style={reposted ? { color: 'var(--bl-repost)' } : undefined}>
+                  <Repeat2 size={22} strokeWidth={reposted ? 2.7 : 2.1} />
+                  {repostCount > 0 && <span className="text-[13.5px] font-semibold tabular-nums">{formatNumber(repostCount)}</span>}
+                </button>
+              </div>
+
+              {/* Views — opens the post's insights for the owner */}
               <button
-                onClick={e => { e.stopPropagation(); if (pressed.current) { pressed.current = false; return; } handleLike(reaction||'like'); }}
-                onMouseDown={() => { pressed.current = false; longPressTimer.current = setTimeout(() => { pressed.current = true; setShowReactionPicker(true); }, 500); }}
-                onMouseUp={() => clearTimeout(longPressTimer.current)}
-                onMouseLeave={() => clearTimeout(longPressTimer.current)}
-                onTouchStart={e => { e.stopPropagation(); pressed.current = false; longPressTimer.current = setTimeout(() => { pressed.current = true; navigator.vibrate?.(10); setShowReactionPicker(true); }, 450); }}
-                onTouchEnd={() => clearTimeout(longPressTimer.current)}
-                onTouchMove={() => clearTimeout(longPressTimer.current)}
-                onContextMenu={e => e.preventDefault()}
-                aria-label="Like"
-                className="flex items-center justify-center gap-1.5 px-1 py-3 text-white active:opacity-70">
-                {liked && reaction
-                  ? <span className="text-lg leading-none">{getReactionEmoji()}</span>
-                  : <Heart size={19} fill={liked ? 'currentColor' : 'none'} />
-                }
-                {likesCount > 0 && <span className="text-[13px] font-semibold">{formatNumber(likesCount)}</span>}
+                onClick={isOwner ? handleViewInsights : undefined}
+                aria-label="View count"
+                className={'bl-act flex items-center gap-1.5 h-11 px-2.5 rounded-full transition-all ' + (isOwner ? 'cursor-pointer active:scale-95' : 'cursor-default hover:!bg-transparent')}>
+                <BarChart2 size={20} strokeWidth={2.1} />
+                {(post.views_count||0) > 0 && <span className="text-[13.5px] font-semibold tabular-nums">{formatNumber(post.views_count)}</span>}
               </button>
             </div>
 
-            {/* Views — opens the post's insights for the owner */}
-            <button
-              onClick={isOwner ? handleViewInsights : undefined}
-              aria-label="View count"
-              className={'flex-1 flex items-center justify-center gap-1.5 px-1 py-3 text-white ' + (isOwner ? 'cursor-pointer active:opacity-70' : 'cursor-default')}>
-              <BarChart2 size={19} />
-              {(post.views_count||0) > 0 && <span className="text-[13px] font-semibold">{formatNumber(post.views_count)}</span>}
-            </button>
-
-            <button onClick={handleSave} aria-label={saved ? 'Remove from saved' : 'Save post'}
-              className="flex-1 flex items-center justify-center px-1 py-3 text-white active:opacity-70">
-              <Bookmark size={19} fill={saved ? 'currentColor' : 'none'} />
-            </button>
-            <button onClick={handleShare} aria-label="Share post"
-              className="flex-1 flex items-center justify-center px-1 py-3 text-white active:opacity-70">
-              <Share2 size={19} />
-            </button>
+            <div className="flex items-center -mr-2.5">
+              <button onClick={handleSave} aria-label={saved ? 'Remove from saved' : 'Save post'} aria-pressed={!!saved}
+                className="bl-act flex items-center justify-center w-11 h-11 rounded-full active:scale-95 transition-all"
+                style={saved ? { color: 'var(--bl-save)' } : undefined}>
+                <Bookmark size={20} fill={saved ? 'currentColor' : 'none'} strokeWidth={2.1} />
+              </button>
+              <button onClick={handleShare} aria-label="Share post"
+                className="bl-act flex items-center justify-center w-11 h-11 rounded-full active:scale-95 transition-all">
+                <Share2 size={20} strokeWidth={2.1} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
