@@ -1,7 +1,7 @@
 // public/service-worker.js
 // B-Link Service Worker — Network First strategy
 
-const CACHE_NAME = 'blink-v2.5.0';   // bumped: push notifications
+const CACHE_NAME = 'blink-v2.5.1';   // bumped: new app icon
 const OFFLINE_FALLBACK = '/index.html';
 
 const PRECACHE = [
