@@ -117,7 +117,7 @@ export default function TumaStkFlow({ title, amount, paymentType, paymentMeta, d
           await requestStkPush({ paymentId: id, phone: normalized });
           paymentRef.current.pushed = true;
         } catch (e) {
-          if (e?.code === 'timeout') paymentRef.current.pushed = true;   // outcome unknown: never re-send, just watch the row
+          if (e?.code === 'timeout' || e?.code === 'http_409') paymentRef.current.pushed = true;   // outcome unknown / already requested: never re-send, just watch the row
           else throw e;
         }
       }
