@@ -7,6 +7,24 @@ export const MPESA = {
   type:     'till',        // till number, not paybill
 };
 
+// ── Payment methods ──────────────────────────────────────────────
+// Tuma STK Push is the only method shown to users. The manual Till flow is kept
+// in the codebase (components/payment/ManualTillFlow.js) but switched OFF so it
+// no longer confuses people. Set MANUAL_TILL_ENABLED to true to bring it back.
+export const MANUAL_TILL_ENABLED = false;
+
+// Temporary KES 1 "B-Link STK Push Test" used only to get Tuma production approval.
+// Shown ONLY inside the admin Payments Dashboard. Set to false (and push) once Tuma approves production.
+// It creates payment_type='microtransaction' rows that can never activate a service or credit coins.
+export const TUMA_TEST_ENABLED = true;
+// Usernames (lowercase) of NON-admin accounts allowed to open /stk-test, e.g. the account you give Tuma's reviewers.
+// Admins can always open it. Change this to your reviewer account's username.
+export const TUMA_TEST_REVIEWERS = ['tumareview'];
+export const TUMA_TEST = { title: 'B-Link STK Push Test', amount: 1, paymentType: 'microtransaction' };
+
+// How long the app watches for the provider callback before showing "taking longer"
+export const TUMA_SLOW_AFTER_SECONDS = 60;
+
 // Subscription plans
 export const PLANS = {
   free: {
@@ -136,4 +154,30 @@ export function getActivePlan(profile) {
 // Check if user can boost (needs paid plan)
 export function canBoost(profile) {
   return ['pro','creator','business'].includes(getActivePlan(profile));
+}
+
+// ── Kenyan phone helpers (Tuma STK Push) ─────────────────────────
+// Accepts 07XXXXXXXX, 01XXXXXXXX, 7XXXXXXXX, 2547XXXXXXXX, +2541XXXXXXXX (spaces/dashes ok).
+// Returns the 12-digit international form (2547XXXXXXXX) or null when invalid.
+export function normalizeKenyanPhone(input) {
+  const raw = String(input || '').replace(/[\s\-().]/g, '').replace(/^\+/, '');
+  if (!/^\d+$/.test(raw)) return null;
+  let n = raw;
+  if (n.startsWith('0') && n.length === 10) n = '254' + n.slice(1);
+  else if (n.length === 9 && /^[17]/.test(n)) n = '254' + n;
+  return /^254[17]\d{8}$/.test(n) ? n : null;
+}
+
+// 254712345678 -> 0712 345 678
+export function formatPhoneLocal(normalized) {
+  if (!normalized || normalized.length !== 12) return normalized || '';
+  const l = '0' + normalized.slice(3);
+  return `${l.slice(0, 4)} ${l.slice(4, 7)} ${l.slice(7)}`;
+}
+
+// 254712345678 -> 0712 *** 678
+export function maskPhone(normalized) {
+  if (!normalized || normalized.length !== 12) return '';
+  const l = '0' + normalized.slice(3);
+  return `${l.slice(0, 4)} *** ${l.slice(7)}`;
 }

@@ -30,6 +30,7 @@ const PostDetail         = lazy(() => import('./pages/feed/PostDetail'));
 const CreatePost         = lazy(() => import('./pages/feed/CreatePost'));
 const AdminPanel         = lazy(() => import('./pages/admin/AdminPanel'));
 const PaymentsAdminPanel = lazy(() => import('./pages/admin/PaymentsAdminPanel'));
+const StkTestPage        = lazy(() => import('./pages/payments/StkTestPage'));
 
 /* ── Chat — adjust these TWO lines to match YOUR actual file names ── */
 const Chats = lazy(() => import('./pages/chat/ChatList'));
@@ -209,6 +210,7 @@ function AppShell() {
           {/* Admin */}
           <Route path="/admin"          element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />
           <Route path="/admin/payments" element={<ProtectedRoute><PaymentsAdminPanel /></ProtectedRoute>} />
+          <Route path="/stk-test"       element={<ProtectedRoute><StkTestPage /></ProtectedRoute>} />
 
           {/* Monetisation */}
           <Route path="/premium"       element={<ProtectedRoute><MonetisationHub /></ProtectedRoute>} />

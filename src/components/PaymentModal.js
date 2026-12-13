@@ -1,16 +1,15 @@
 // src/components/PaymentModal.js
-// Universal payment modal used by ALL monetisation features
-// THIS IS THE ONLY PLACE PAYMENTS ARE CREATED
-// NO service is activated here — ONLY a pending payment record is created
+// Universal payment modal used by ALL monetisation features.
+// Shell only: header, amount, and the active payment method.
+//  - Tuma M-Pesa STK Push is the method users see.
+//  - The legacy manual Till flow is hidden unless MANUAL_TILL_ENABLED is true (utils/paymentUtils.js).
+// NO service is activated here — payments stay pending until an admin confirms them.
 
-import { useState } from 'react';
-import { supabase } from '../lib/supabaseClient';
-import { useAuth } from '../context/AuthContext';
-import { MPESA, formatKES, generateReference } from '../utils/paymentUtils';
-import {
-  X, Copy, CheckCircle, AlertTriangle,
-  ChevronRight, Phone, Hash, DollarSign, User,
-} from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { X, DollarSign, Smartphone, Hash } from 'lucide-react';
+import { formatKES, MANUAL_TILL_ENABLED } from '../utils/paymentUtils';
+import TumaStkFlow from './payment/TumaStkFlow';
+import ManualTillFlow from './payment/ManualTillFlow';
 
 /*
   Props:
@@ -20,131 +19,37 @@ import {
     paymentMeta   object      — { plan, coins_amount, boost_days, post_id, ... }
     description   string      — shown to user
     onClose       fn
-    onSuccess     fn(payment) — called after pending payment is created
+    onSuccess     fn(payment) — called when the user finishes with a payment on file (so lists can refresh)
 */
 export default function PaymentModal({
   title, amount, paymentType, paymentMeta = {},
   description, onClose, onSuccess,
 }) {
-  const { user, profile } = useAuth();
+  const [method, setMethod] = useState('tuma');   // 'tuma' | 'manual' (manual only if enabled)
+  const createdRef = useRef(null);
 
-  const [step,          setStep]          = useState(1); // 1=instructions, 2=confirm, 3=submitted
-  const [mpesaPhone,    setMpesaPhone]    = useState('');
-  const [mpesaName,     setMpesaName]     = useState('');
-  const [confirmAmount, setConfirmAmount] = useState('');
-  const [ref]                             = useState(generateReference);
-  const [copied,        setCopied]        = useState('');
-  const [submitting,    setSubmitting]    = useState(false);
-  const [error,         setError]         = useState('');
+  // Leave the modal: if a payment now exists, let the page refresh its lists.
+  const finish = useCallback(() => {
+    if (createdRef.current) onSuccess?.(createdRef.current);
+    else onClose?.();
+  }, [onSuccess, onClose]);
 
-  const copy = (text, label) => {
-    navigator.clipboard.writeText(String(text));
-    setCopied(label);
-    setTimeout(() => setCopied(''), 2500);
-  };
-
-  const CopyBtn = ({ text, label }) => (
-    <button
-      type="button"
-      onClick={() => copy(text, label)}
-      className="flex items-center gap-1 bg-[#F1F5F9] hover:bg-[#E2E8F0] px-3 py-1.5 rounded-xl transition-colors flex-shrink-0"
-    >
-      {copied === label
-        ? <><CheckCircle size={12} className="text-green-700" /><span className="text-green-700 text-xs font-bold">Copied!</span></>
-        : <><Copy size={12} className="text-[#64748B]" /><span className="text-[#64748B] text-xs">Copy</span></>
-      }
-    </button>
-  );
-
-  const validateStep2 = () => {
-    const phone = mpesaPhone.replace(/[\s-]/g,'');
-    if (!phone) return 'Enter the M-Pesa phone number you paid from.';
-    if (!/^(07|01|2547|2541|\+2547|\+2541)\d{7,8}$/.test(phone))
-      return 'Enter a valid Kenyan M-Pesa number (e.g. 0712345678).';
-    if (!mpesaName.trim()) return 'Enter the name shown on your M-Pesa confirmation SMS.';
-    const entered = parseInt(confirmAmount.replace(/,/g,''));
-    if (isNaN(entered) || entered !== amount)
-      return `Amount must be exactly ${formatKES(amount)}. You entered ${formatKES(entered)||'nothing'}.`;
-    return null;
-  };
-
-  const handleSubmit = async () => {
-    const err = validateStep2();
-    if (err) { setError(err); return; }
-    setSubmitting(true); setError('');
-
-    try {
-      // Create pending payment — NO service granted
-      const { data: payment, error: dbErr } = await supabase
-        .from('payments')
-        .insert({
-          user_id:       user.id,
-          payment_type:  paymentType,
-          plan:          paymentMeta.plan          || null,
-          coins_amount:  paymentMeta.coins_amount  || null,
-          boost_days:    paymentMeta.boost_days    || null,
-          post_id:       paymentMeta.post_id       || null,
-          amount_kes:    amount,
-          mpesa_till:    MPESA.till,
-          mpesa_phone:   mpesaPhone.replace(/[\s-]/g,''),
-          mpesa_name:    mpesaName.trim(),
-          reference_code: ref,
-          status:        'pending',       // STAYS PENDING — admin must confirm
-          service_active: false,          // STAYS FALSE until admin confirms
-          notes:         description || title,
-        })
-        .select()
-        .single();
-
-      if (dbErr) throw new Error(dbErr.message);
-
-      // Create pending boost record if boost payment
-      if (paymentType === 'boost' && paymentMeta.post_id) {
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + (paymentMeta.boost_days || 1));
-        await supabase.from('boosts').insert({
-          post_id:      paymentMeta.post_id,
-          user_id:      user.id,
-          payment_id:   payment.id,
-          duration_days: paymentMeta.boost_days || 1,
-          amount_kes:   amount,
-          status:       'pending',   // STAYS PENDING until admin confirms
-          expires_at:   expiresAt.toISOString(),
-        });
-      }
-
-      // Notify admins about new pending payment
-      const { data: admins } = await supabase
-        .from('users').select('id')
-        .in('role', ['blink','admin']);
-
-      if (admins?.length) {
-        await supabase.from('notifications').insert(
-          admins.map(a => ({
-            user_id:      a.id,
-            from_user_id: user.id,
-            type:         'admin_action',
-            message:      `New payment pending verification — ${ref} · ${formatKES(amount)} · ${paymentType} · from ${mpesaPhone}`,
-            is_read:      false,
-          }))
-        );
-      }
-
-      setStep(3);
-      onSuccess?.(payment);
-    } catch (err) {
-      setError('Failed to submit: ' + err.message);
-    }
-    setSubmitting(false);
-  };
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') finish(); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [finish]);
 
   return (
     <div
       className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-end justify-center"
-      onClick={onClose}
+      onClick={finish}
     >
       <div
-        className="w-full max-w-[540px] bg-white border-t border-[#E2E8F0] rounded-t-3xl max-h-[92vh] overflow-y-auto"
+        role="dialog" aria-modal="true" aria-label={title}
+        className="w-full max-w-[540px] bg-white border-t border-[#E2E8F0] rounded-t-3xl max-h-[92vh] overflow-y-auto overscroll-contain"
         onClick={e => e.stopPropagation()}
         style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}
       >
@@ -155,11 +60,11 @@ export default function PaymentModal({
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-[#E2E8F0]">
-          <div>
-            <p className="text-[#111827] font-black text-[16px]">{title}</p>
-            <p className="text-[#94A3B8] text-xs">{description}</p>
+          <div className="min-w-0">
+            <p className="text-[#111827] font-black text-[16px] truncate">{title}</p>
+            {description && <p className="text-[#94A3B8] text-xs truncate">{description}</p>}
           </div>
-          <button onClick={onClose} className="text-[#64748B] hover:text-[#111827] w-8 h-8 flex items-center justify-center">
+          <button onClick={finish} aria-label="Close" className="text-[#64748B] hover:text-[#111827] w-9 h-9 flex items-center justify-center rounded-full active:bg-[#F1F5F9]">
             <X size={20} />
           </button>
         </div>
@@ -173,223 +78,34 @@ export default function PaymentModal({
           <span className="text-[#111827] font-black text-xl">{formatKES(amount)}</span>
         </div>
 
-        {/* ── STEP 1: M-Pesa instructions ── */}
-        {step === 1 && (
-          <div className="px-5 pt-4 pb-2">
-            <p className="text-[#111827] font-bold text-sm mb-4">
-              Pay via M-Pesa — Follow these steps exactly
-            </p>
-
-            {/* Steps */}
-            <div className="space-y-3 mb-5">
-              {[
-                {
-                  n: '1',
-                  title: 'Go to M-Pesa on your phone',
-                  body: 'Open M-Pesa → Select "Lipa na M-Pesa" → Select "Buy Goods and Services"',
-                },
-                {
-                  n: '2',
-                  title: 'Enter Till Number',
-                  body: null,
-                  field: { label: 'Till Number', value: MPESA.till, key: 'till' },
-                },
-                {
-                  n: '3',
-                  title: 'Enter Amount',
-                  body: null,
-                  field: { label: 'Amount (KES)', value: String(amount), key: 'amount' },
-                },
-                {
-                  n: '4',
-                  title: 'Enter Reference / Reason',
-                  body: 'Type this code in the M-Pesa "Reference" or "Reason" field — this is how we identify your payment',
-                  field: { label: 'Your Reference Code', value: ref, key: 'ref', important: true },
-                },
-                {
-                  n: '5',
-                  title: 'Enter your PIN and send',
-                  body: 'Confirm payment. You will receive an M-Pesa confirmation SMS.',
-                },
-              ].map(step => (
-                <div key={step.n} className="flex gap-3">
-                  <div className="w-7 h-7 rounded-full bg-[#7C3AED]/20 text-[#6D28D9] font-bold text-[13px] flex items-center justify-center flex-shrink-0 mt-0.5">
-                    {step.n}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[#111827] font-bold text-[13px]">{step.title}</p>
-                    {step.body && <p className="text-[#64748B] text-[12px] mt-0.5 leading-snug">{step.body}</p>}
-                    {step.field && (
-                      <div className={`mt-2 rounded-xl px-3 py-2 flex items-center justify-between gap-2 ${step.field.important ? 'bg-yellow-500/10 border border-yellow-500/30' : 'bg-[#F1F5F9] border border-[#E2E8F0]'}`}>
-                        <div className="min-w-0">
-                          <p className="text-[#64748B] text-[10px] font-bold uppercase">{step.field.label}</p>
-                          <p className={`font-black text-[16px] font-mono ${step.field.important ? 'text-yellow-700' : 'text-[#111827]'}`}>
-                            {step.field.value}
-                          </p>
-                        </div>
-                        <CopyBtn text={step.field.value} label={step.field.key} />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Till name */}
-            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-4 py-3 mb-5">
-              <p className="text-[#64748B] text-[11px] font-bold uppercase mb-1">Business Name (confirm on M-Pesa screen)</p>
-              <p className="text-[#111827] font-bold text-[14px]">{MPESA.name}</p>
-            </div>
-
-            <button
-              onClick={() => setStep(2)}
-              className="w-full py-4 rounded-2xl font-bold text-white text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
-              style={{ background: '#7C3AED', boxShadow: '0 8px 24px rgba(124,58,237,0.3)' }}
-            >
-              I Have Paid — Confirm Details <ChevronRight size={18} />
-            </button>
-
-            <p className="text-[#94A3B8] text-[11px] text-center mt-3 px-2">
-              Only proceed after completing the M-Pesa payment above. Fraudulent submissions will result in account suspension.
-            </p>
+        {/* Method switch — only rendered if the legacy Till flow is switched back on */}
+        {MANUAL_TILL_ENABLED && (
+          <div className="mx-5 mt-4 grid grid-cols-2 gap-2 bg-[#F1F5F9] p-1 rounded-2xl" role="tablist">
+            {[
+              { key: 'tuma',   label: 'M-Pesa prompt', Icon: Smartphone },
+              { key: 'manual', label: 'Pay to Till',   Icon: Hash },
+            ].map(({ key, label, Icon }) => (
+              <button
+                key={key} role="tab" aria-selected={method === key} onClick={() => setMethod(key)}
+                className={`py-2.5 rounded-xl text-[13px] font-bold flex items-center justify-center gap-1.5 transition-all ${method === key ? 'bg-white text-[#6D28D9] shadow-sm' : 'text-[#64748B]'}`}
+              >
+                <Icon size={14} /> {label}
+              </button>
+            ))}
           </div>
         )}
 
-        {/* ── STEP 2: Fill confirmation details ── */}
-        {step === 2 && (
-          <div className="px-5 pt-4 pb-2">
-            <p className="text-[#111827] font-bold text-sm mb-1">Confirm your payment details</p>
-            <p className="text-[#94A3B8] text-xs mb-4">These must match your M-Pesa transaction exactly. Admin will verify against M-Pesa records.</p>
-
-            <div className="space-y-3 mb-4">
-              {/* M-Pesa Phone */}
-              <div>
-                <label className="text-[#64748B] text-[11px] font-bold uppercase tracking-wider block mb-1.5">
-                  <Phone size={11} className="inline mr-1" />
-                  M-Pesa Phone Number You Paid From *
-                </label>
-                <input
-                  type="tel"
-                  value={mpesaPhone}
-                  onChange={e => { setMpesaPhone(e.target.value); setError(''); }}
-                  placeholder="e.g. 0712 345 678"
-                  inputMode="tel"
-                  className="w-full bg-[#F1F5F9] border border-[#E2E8F0] rounded-2xl px-4 py-3.5 text-[#111827] text-[15px] placeholder-[#94A3B8] focus:outline-none focus:border-[#7C3AED]/60 transition-all"
-                />
-              </div>
-
-              {/* M-Pesa Name */}
-              <div>
-                <label className="text-[#64748B] text-[11px] font-bold uppercase tracking-wider block mb-1.5">
-                  <User size={11} className="inline mr-1" />
-                  Name on M-Pesa Confirmation SMS *
-                </label>
-                <input
-                  type="text"
-                  value={mpesaName}
-                  onChange={e => { setMpesaName(e.target.value); setError(''); }}
-                  placeholder="e.g. John Doe"
-                  className="w-full bg-[#F1F5F9] border border-[#E2E8F0] rounded-2xl px-4 py-3.5 text-[#111827] text-[15px] placeholder-[#94A3B8] focus:outline-none focus:border-[#7C3AED]/60 transition-all"
-                />
-              </div>
-
-              {/* Amount confirmation */}
-              <div>
-                <label className="text-[#64748B] text-[11px] font-bold uppercase tracking-wider block mb-1.5">
-                  <DollarSign size={11} className="inline mr-1" />
-                  Amount You Paid (KES) — must be exactly {formatKES(amount)} *
-                </label>
-                <input
-                  type="number"
-                  value={confirmAmount}
-                  onChange={e => { setConfirmAmount(e.target.value); setError(''); }}
-                  placeholder={String(amount)}
-                  inputMode="numeric"
-                  className="w-full bg-[#F1F5F9] border border-[#E2E8F0] rounded-2xl px-4 py-3.5 text-[#111827] text-[15px] placeholder-[#94A3B8] focus:outline-none focus:border-[#7C3AED]/60 transition-all"
-                />
-              </div>
-
-              {/* Reference display */}
-              <div className="bg-yellow-500/10 border border-yellow-500/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-yellow-700/70 text-[11px] font-bold uppercase">
-                    <Hash size={10} className="inline mr-1" />
-                    Your Reference Code
-                  </p>
-                  <p className="text-yellow-700 font-black text-[18px] font-mono tracking-wider">{ref}</p>
-                  <p className="text-yellow-700/50 text-[10px] mt-0.5">Admin uses this to find your payment on M-Pesa</p>
-                </div>
-                <CopyBtn text={ref} label="ref2" />
-              </div>
-            </div>
-
-            {/* Error */}
-            {error && (
-              <div className="bg-red-500/10 border border-red-500/25 rounded-xl px-4 py-3 mb-4 flex items-start gap-2">
-                <AlertTriangle size={14} className="text-red-600 flex-shrink-0 mt-0.5" />
-                <p className="text-red-600 text-sm">{error}</p>
-              </div>
-            )}
-
-            {/* Important warning */}
-            <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl px-4 py-3 mb-4 flex items-start gap-2">
-              <AlertTriangle size={14} className="text-orange-700 flex-shrink-0 mt-0.5" />
-              <p className="text-orange-700/80 text-[11px] leading-relaxed">
-                Your service will NOT activate immediately. An admin will verify your payment on M-Pesa and activate it manually. This usually takes 5–60 minutes during working hours.
-              </p>
-            </div>
-
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="w-full py-4 rounded-2xl font-bold text-[#111827] text-[15px] disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
-              style={{ background: 'linear-gradient(135deg, #10B981, #16A34A)', boxShadow: '0 8px 24px rgba(16,185,129,0.3)' }}
-            >
-              {submitting
-                ? <><div className="w-5 h-5 border-2 border-[#E2E8F0] border-t-white rounded-full animate-spin" /> Submitting...</>
-                : 'Submit for verification'
-              }
-            </button>
-          </div>
-        )}
-
-        {/* ── STEP 3: Submitted ── */}
-        {step === 3 && (
-          <div className="px-5 py-8 text-center">
-            <div className="w-20 h-20 rounded-full bg-green-500/15 flex items-center justify-center mx-auto mb-4">
-              <CheckCircle size={40} className="text-green-700" />
-            </div>
-            <h3 className="text-[#111827] font-black text-xl mb-2">Payment submitted</h3>
-            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl px-4 py-3 mb-4 text-left">
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-[#64748B] text-sm">Reference</span>
-                  <span className="text-[#111827] font-black font-mono">{ref}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#64748B] text-sm">Amount</span>
-                  <span className="text-[#111827] font-bold">{formatKES(amount)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#64748B] text-sm">Status</span>
-                  <span className="text-yellow-700 font-bold">⏳ Pending Verification</span>
-                </div>
-              </div>
-            </div>
-            <div className="bg-[#7C3AED]/10 border border-[#7C3AED]/20 rounded-2xl p-4 mb-5 text-left">
-              <p className="text-[#6D28D9] font-bold text-sm mb-1">⏱ What happens next?</p>
-              <p className="text-[#64748B] text-xs leading-relaxed">
-                An admin will verify your payment on M-Pesa using reference <strong className="text-[#111827]">{ref}</strong>. Once confirmed, your service activates automatically and you'll receive a notification. This usually takes 5–60 minutes during business hours.
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="w-full py-4 rounded-2xl font-bold text-white"
-              style={{ background: '#7C3AED' }}
-            >
-              Done — I'll wait for confirmation
-            </button>
-          </div>
+        {(!MANUAL_TILL_ENABLED || method === 'tuma') ? (
+          <TumaStkFlow
+            title={title} amount={amount} paymentType={paymentType} paymentMeta={paymentMeta} description={description}
+            onPaymentCreated={(p) => { createdRef.current = p; }}
+            onDone={finish}
+          />
+        ) : (
+          <ManualTillFlow
+            title={title} amount={amount} paymentType={paymentType} paymentMeta={paymentMeta} description={description}
+            onClose={onClose} onSuccess={onSuccess}
+          />
         )}
       </div>
     </div>
