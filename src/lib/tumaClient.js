@@ -31,14 +31,6 @@ export class TumaError extends Error {
 const withTimeout = (p, ms) =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new TumaError('timeout', { code: 'timeout' })), ms))]);
 
-async function readFunctionError(error) {
-  const status = error?.context?.status;
-  let body = null;
-  try { body = await error?.context?.json?.(); } catch { /* not JSON */ }
-  const serverMsg = body?.error || body?.message || body?.detail || null;
-  return { status, serverMsg: typeof serverMsg === 'string' ? serverMsg : null };
-}
-
 function friendly(status, serverMsg) {
   if (status === 401 || status === 403) return 'Your session has expired. Please sign in again and retry.';
   if (status === 404) return 'M-Pesa payments are temporarily unavailable. Please try again shortly.';
@@ -77,24 +69,46 @@ export async function createPendingPayment({ userId, paymentType, meta, amount, 
 }
 
 /* ── 2. STK push for an existing payment ───────────────────────── */
-/** Resolves { paymentId, checkoutRequestId }. Throws TumaError; code 'timeout' means the outcome is UNKNOWN. */
+/** Resolves { paymentId, checkoutRequestId }. Throws TumaError; code 'timeout' means the outcome is UNKNOWN.
+ *
+ *  Uses a plain fetch (not supabase.functions.invoke) on purpose: the shared Supabase client adds extra global
+ *  headers (x-app-name, cache-control, pragma) that the function's CORS allow-list does not include, so the
+ *  browser's preflight check failed and every request looked like "No connection". We send only the headers
+ *  the deployed function allows: authorization, apikey, content-type. */
 export async function requestStkPush({ paymentId, phone }) {
-  let res;
+  const base = process.env.REACT_APP_SUPABASE_URL;
+  const anon = process.env.REACT_APP_SUPABASE_ANON_KEY;
+
+  let token;
   try {
-    res = await withTimeout(
-      supabase.functions.invoke(FN_STK, { body: { payment_id: paymentId, phone } }),
-      REQUEST_TIMEOUT,
-    );
+    const { data } = await withTimeout(supabase.auth.getSession(), 8000);
+    token = data?.session?.access_token;
+  } catch { /* handled below */ }
+  if (!token) throw new TumaError('Your session has expired. Please sign in again and retry.', { code: 'http_401', recoverable: false });
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT);
+  let resp;
+  try {
+    resp = await fetch(`${base}/functions/v1/${FN_STK}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anon, Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ payment_id: paymentId, phone }),   // exact deployed contract
+      signal: ctrl.signal,
+    });
   } catch (e) {
-    if (e instanceof TumaError) throw new TumaError('The request is taking long. Check your phone — if a prompt arrived, complete it.', { code: 'timeout' });
+    clearTimeout(timer);
+    if (e?.name === 'AbortError') throw new TumaError('The request is taking long. Check your phone — if a prompt arrived, complete it.', { code: 'timeout' });
     throw new TumaError('No connection. Check your internet and try again.', { code: 'network' });
   }
+  clearTimeout(timer);
 
-  const { data, error } = res;
-  if (error) {
-    const { status, serverMsg } = await readFunctionError(error);
-    if (!status) throw new TumaError('No connection. Check your internet and try again.', { code: 'network' });
-    throw new TumaError(friendly(status, serverMsg), { code: `http_${status}`, recoverable: status !== 401 && status !== 403 });
+  let data = null;
+  try { data = await resp.json(); } catch { /* non-JSON body */ }
+
+  if (!resp.ok) {
+    const serverMsg = typeof data?.error === 'string' ? data.error : (typeof data?.message === 'string' ? data.message : null);
+    throw new TumaError(friendly(resp.status, serverMsg), { code: `http_${resp.status}`, recoverable: resp.status !== 401 && resp.status !== 403 });
   }
   if (!data || data.success !== true) {
     throw new TumaError(typeof data?.error === 'string' ? data.error : (data?.message || 'The M-Pesa request was rejected. Please try again.'), { code: 'rejected' });
