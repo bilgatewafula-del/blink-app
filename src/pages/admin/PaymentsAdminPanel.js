@@ -7,14 +7,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
-import { formatKES, PLANS, COIN_PACKAGES, TUMA_TEST_ENABLED, TUMA_TEST } from '../../utils/paymentUtils';
-import PaymentModal from '../../components/PaymentModal';
+import { formatKES, PLANS, COIN_PACKAGES } from '../../utils/paymentUtils';
+import { isVerifiedPaid, methodLabel, receiptOf } from '../../lib/safaricomClient';
 import { formatTime } from '../../utils/formatTime';
 import { formatNumber } from '../../utils/formatNumber';
 import {
   ArrowLeft, RefreshCw, CheckCircle, XCircle,
   Search, DollarSign, Clock, TrendingUp,
-  Users, Zap, AlertTriangle, Eye, Smartphone,
+  Users, Zap, AlertTriangle, Eye,
 } from 'lucide-react';
 import { goBack } from '../../lib/nav';
 
@@ -37,13 +37,20 @@ function PaymentDetailModal({ payment, onClose, onConfirm, onReject, busy }) {
     payment.payment_type === 'coins'          ? `${formatNumber(payment.coins_amount || 0)} B-Link Coins` :
     payment.payment_type === 'verification'   ? 'Verified Badge' :
     payment.payment_type === 'business_page'  ? 'Business Page' :
-    payment.payment_type === 'microtransaction' ? 'B-Link STK Push Test (KES 1)' :
+    payment.payment_type === 'microtransaction' ? 'Legacy test payment' :
     payment.payment_type;
   const isTest = payment.payment_type === 'microtransaction';
 
-  // Tuma STK payments: callback info is tracking only — confirming still happens here, by an admin.
-  const isTuma   = payment.payment_provider === 'tuma';
-  const tumaPaid = isTuma && String(payment.tuma_result_code) === '0' && /^completed$/i.test(payment.tuma_status || '') && !!payment.tuma_receipt_number;
+  // Provider callback data is tracking only — activation happens here, by an admin, and the database
+  // refuses to activate a Safaricom payment unless the receipt and the amount check out.
+  const isSfc     = payment.payment_provider === 'safaricom';
+  const isLegacy  = payment.payment_provider === 'tuma';             // historical records only (read-only)
+  const sfcPaid   = isSfc && isVerifiedPaid(payment);
+  const legacyPaid = isLegacy && String(payment.tuma_result_code) === '0' && !!payment.tuma_receipt_number;
+  const isStk     = isSfc || isLegacy;
+  const paidOk    = isSfc ? sfcPaid : legacyPaid;
+  const receipt   = receiptOf(payment);
+  const blockConfirm = isSfc && !sfcPaid;   // Safaricom payments cannot be activated without a verified callback
 
   return (
     <div className="fixed inset-0 bg-black/80 z-50 flex items-end justify-center" onClick={onClose}>
@@ -57,25 +64,25 @@ function PaymentDetailModal({ payment, onClose, onConfirm, onReject, busy }) {
 
         {isTest && (
           <div className="rounded-2xl p-4 mb-4 border bg-[#7C3AED]/10 border-[#7C3AED]/25">
-            <p className="text-[#6D28D9] font-bold text-sm mb-1">STK test payment</p>
-            <p className="text-[#64748B] text-xs leading-relaxed">Nothing to activate and no coins to credit, so there is no Confirm button. Check the provider status and receipt below, then tap “Close test”.</p>
+            <p className="text-[#6D28D9] font-bold text-sm mb-1">Test payment</p>
+            <p className="text-[#64748B] text-xs leading-relaxed">Nothing to activate and no coins to credit, so there is no Confirm button. Check the status below, then tap “Close test”.</p>
           </div>
         )}
         {/* Admin instruction */}
-        {isTuma ? (
-          <div className={`rounded-2xl p-4 mb-4 border ${tumaPaid ? 'bg-green-500/10 border-green-500/25' : 'bg-orange-500/10 border-orange-500/25'}`}>
-            <p className={`font-bold text-sm mb-1 ${tumaPaid ? 'text-green-700' : 'text-orange-700'}`}>
-              {tumaPaid ? '✓ M-Pesa STK payment reported by provider' : '⚠ Provider has not reported a successful payment'}
+        {isStk ? (
+          <div className={`rounded-2xl p-4 mb-4 border ${paidOk ? 'bg-green-500/10 border-green-500/25' : 'bg-orange-500/10 border-orange-500/25'}`}>
+            <p className={`font-bold text-sm mb-1 ${paidOk ? 'text-green-700' : 'text-orange-700'}`}>
+              {paidOk ? '✓ M-Pesa payment reported by provider' : '⚠ Provider has not reported a verified payment'}
             </p>
             <p className="text-[#64748B] text-xs leading-relaxed">
-              {tumaPaid
-                ? <>Match receipt <strong className="text-[#111827] font-mono">{payment.tuma_receipt_number || '—'}</strong> and the amount <strong className="text-[#111827]">{formatKES(payment.amount_kes)}</strong> in your M-Pesa/Tuma statement, then confirm.</>
-                : <>Do not confirm until the payment shows in your M-Pesa/Tuma statement. Provider status: <strong className="text-[#111827]">{payment.tuma_status || 'pending'}</strong>{payment.tuma_result_desc ? ` — ${payment.tuma_result_desc}` : ''}.</>}
+              {paidOk
+                ? <>Match receipt <strong className="text-[#111827] font-mono">{receipt || '—'}</strong> and the amount <strong className="text-[#111827]">{formatKES(payment.amount_kes)}</strong> in your M-Pesa statement, then confirm.</>
+                : <>{isSfc ? 'This payment cannot be confirmed until Safaricom reports a completed payment with a receipt and the exact amount. ' : 'Do not confirm until the payment shows in your M-Pesa statement. '}Provider status: <strong className="text-[#111827]">{(isSfc ? payment.safaricom_status : payment.tuma_status) || 'pending'}</strong>{(isSfc ? payment.safaricom_result_desc : payment.tuma_result_desc) ? ` — ${isSfc ? payment.safaricom_result_desc : payment.tuma_result_desc}` : ''}.</>}
             </p>
           </div>
         ) : (
         <div className="bg-[#7C3AED]/10 border border-[#7C3AED]/20 rounded-2xl p-4 mb-4">
-          <p className="text-[#6D28D9] font-bold text-sm mb-1">📱 Before confirming</p>
+          <p className="text-[#6D28D9] font-bold text-sm mb-1">Before confirming</p>
           <p className="text-[#64748B] text-xs leading-relaxed">
             Open M-Pesa on your phone → Go to <strong className="text-[#111827]">My Account → Statement</strong> or <strong className="text-[#111827]">Transaction History</strong> → Search for reference <strong className="text-yellow-700 font-mono">{payment.reference_code}</strong> and verify the amount is <strong className="text-[#111827]">{formatKES(payment.amount_kes)}</strong> from <strong className="text-[#111827]">{payment.mpesa_phone}</strong>.
           </p>
@@ -89,11 +96,12 @@ function PaymentDetailModal({ payment, onClose, onConfirm, onReject, busy }) {
             { label: 'Amount',          value: formatKES(payment.amount_kes), highlight: true },
             { label: 'Reference Code',  value: payment.reference_code, mono: true, highlight: true },
             { label: 'M-Pesa Phone',    value: payment.mpesa_phone || '—' },
-            ...(isTuma
+            ...(isStk
               ? [
-                  { label: 'Method',          value: 'M-Pesa STK (Tuma)' },
-                  { label: 'Provider status', value: payment.tuma_status || 'pending' },
-                  { label: 'M-Pesa receipt',  value: payment.tuma_receipt_number || '—', mono: true },
+                  { label: 'Method',          value: isLegacy ? 'M-Pesa STK (legacy)' : `M-Pesa ${methodLabel(payment)}` },
+                  { label: 'Provider status', value: (isSfc ? payment.safaricom_status : payment.tuma_status) || 'pending' },
+                  { label: 'M-Pesa receipt',  value: receipt || '—', mono: true },
+                  ...(isSfc ? [{ label: 'Amount received', value: payment.safaricom_transaction_amount != null ? formatKES(payment.safaricom_transaction_amount) : '—' }] : []),
                 ]
               : [{ label: 'M-Pesa Name', value: payment.mpesa_name || '—' }]),
             { label: 'User',            value: `${payment.user?.display_name} (@${payment.user?.username})` },
@@ -121,7 +129,7 @@ function PaymentDetailModal({ payment, onClose, onConfirm, onReject, busy }) {
           </button>
           {!isTest && <button
             onClick={() => onConfirm(payment)}
-            disabled={busy}
+            disabled={busy || blockConfirm}
             className="flex-1 py-3.5 rounded-2xl font-bold text-sm text-[#111827] disabled:opacity-40 active:scale-95 transition-all flex items-center justify-center gap-1.5"
             style={{ background: 'linear-gradient(135deg, #10B981, #16A34A)', boxShadow: '0 4px 16px rgba(16,185,129,0.3)' }}
           >
@@ -151,7 +159,6 @@ export default function PaymentsAdminPanel() {
   const [search,      setSearch]      = useState('');
   const [selected,    setSelected]    = useState(null);
   const [feedback,    setFeedback]    = useState(null); // { type, msg }
-  const [showTest,    setShowTest]    = useState(false); // KES 1 Tuma STK test
 
   const isAdmin = ['blink','admin'].includes(profile?.role);
 
@@ -214,6 +221,12 @@ export default function PaymentsAdminPanel() {
     if (payment.payment_type === 'microtransaction') {
       setSelected(null);
       setFeedback({ type: 'info', msg: 'STK test payments activate nothing — use "Close test" instead of confirming.' });
+      return;
+    }
+    // Defence in depth: the database also refuses this, but never even try to activate an unverified Safaricom payment.
+    if (payment.payment_provider === 'safaricom' && !isVerifiedPaid(payment)) {
+      setSelected(null);
+      setFeedback({ type: 'error', msg: 'Safaricom has not reported a completed payment with a matching receipt and amount. It cannot be confirmed yet.' });
       return;
     }
     setBusy(true);
@@ -507,22 +520,6 @@ export default function PaymentsAdminPanel() {
           <Stat label="Live Boosts" value={stats.boosts      || 0} />
         </div>
 
-        {/* Temporary Tuma sandbox test — admin only, remove by setting TUMA_TEST_ENABLED=false */}
-        {TUMA_TEST_ENABLED && (
-          <div className="bg-white border border-dashed border-[#7C3AED]/40 rounded-2xl p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#7C3AED]/10 flex items-center justify-center flex-shrink-0">
-              <Smartphone size={20} className="text-[#6D28D9]" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[#111827] font-bold text-sm">{TUMA_TEST.title} · KES 1</p>
-              <p className="text-[#64748B] text-[11px] leading-snug">Temporary test for Tuma approval. Activates nothing, credits no coins.</p>
-            </div>
-            <button onClick={() => setShowTest(true)} className="px-4 py-2 rounded-xl text-white text-xs font-bold active:scale-95 transition-all" style={{ background: '#7C3AED' }}>
-              Run test
-            </button>
-          </div>
-        )}
-
         {/* Feedback */}
         {feedback && (
           <div className={`rounded-xl px-4 py-3 text-sm font-semibold flex items-center justify-between gap-2 ${
@@ -619,18 +616,24 @@ export default function PaymentsAdminPanel() {
                           <strong>{pay.user?.display_name}</strong> · @{pay.user?.username}
                         </p>
                         <p className="text-[#64748B] text-[11px] font-mono mt-0.5">
-                          {pay.payment_provider === 'tuma'
-                            ? `STK · ${pay.tuma_receipt_number || pay.reference_code || 'awaiting callback'}${pay.mpesa_phone ? ` · ${pay.mpesa_phone}` : ''}`
+                          {pay.payment_provider === 'safaricom' || pay.payment_provider === 'tuma'
+                            ? `${pay.payment_provider === 'tuma' ? 'STK (legacy)' : methodLabel(pay)} · ${receiptOf(pay) || pay.reference_code || 'awaiting callback'}${pay.mpesa_phone ? ` · ${pay.mpesa_phone}` : ''}`
                             : <>{pay.reference_code} · {pay.mpesa_phone}{pay.mpesa_name ? ` · ${pay.mpesa_name}` : ''}</>}
                         </p>
+                        {pay.payment_provider === 'safaricom' && (() => {
+                          const ok = isVerifiedPaid(pay);
+                          const bad = !ok && (/^(failed|initiation_failed)$/i.test(pay.safaricom_status || '') || (pay.safaricom_result_code != null && String(pay.safaricom_result_code) !== '0'));
+                          return (
+                            <p className={`text-[11px] font-bold mt-0.5 ${ok ? 'text-green-700' : bad ? 'text-red-600' : 'text-orange-700'}`}>
+                              {ok ? '✓ M-Pesa paid — verify then confirm'
+                                : bad ? `✗ Payment failed${pay.safaricom_result_desc ? ` — ${pay.safaricom_result_desc}` : ''} (do not confirm)`
+                                : '… awaiting Safaricom confirmation'}
+                            </p>
+                          );
+                        })()}
                         {pay.payment_provider === 'tuma' && (
-                          <p className={`text-[11px] font-bold mt-0.5 ${
-                            String(pay.tuma_result_code) === '0' && pay.tuma_receipt_number ? 'text-green-700'
-                            : (pay.tuma_result_code !== null && pay.tuma_result_code !== undefined) || /fail|cancel|timeout|reject/i.test(pay.tuma_status || '') ? 'text-red-600'
-                            : 'text-orange-700'}`}>
-                            {String(pay.tuma_result_code) === '0' && pay.tuma_receipt_number ? '✓ STK paid — verify then confirm'
-                              : (pay.tuma_result_code !== null && pay.tuma_result_code !== undefined) || /fail|cancel|timeout|reject/i.test(pay.tuma_status || '') ? `✗ STK failed${pay.tuma_result_desc ? ` — ${pay.tuma_result_desc}` : ''} (do not confirm)`
-                              : '… STK awaiting callback'}
+                          <p className="text-[11px] font-bold mt-0.5 text-[#64748B]">
+                            {String(pay.tuma_result_code) === '0' && pay.tuma_receipt_number ? 'Legacy STK paid — verify then confirm' : 'Legacy STK record'}
                           </p>
                         )}
                         <p className="text-[#64748B] text-[11px] mt-0.5">{formatTime(pay.created_at)}</p>
@@ -670,15 +673,6 @@ export default function PaymentsAdminPanel() {
       </div>
 
       {/* Detail modal */}
-      {showTest && isAdmin && TUMA_TEST_ENABLED && (
-        <PaymentModal
-          title={TUMA_TEST.title} amount={TUMA_TEST.amount} paymentType={TUMA_TEST.paymentType}
-          paymentMeta={{}} description="Temporary KES 1 sandbox test — no service"
-          onClose={() => setShowTest(false)}
-          onSuccess={() => { setShowTest(false); fetchPayments(); fetchStats(); }}
-        />
-      )}
-
       {selected && (
         <PaymentDetailModal
           payment={selected}

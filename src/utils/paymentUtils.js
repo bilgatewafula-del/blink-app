@@ -8,22 +8,13 @@ export const MPESA = {
 };
 
 // ── Payment methods ──────────────────────────────────────────────
-// Tuma STK Push is the only method shown to users. The manual Till flow is kept
-// in the codebase (components/payment/ManualTillFlow.js) but switched OFF so it
-// no longer confuses people. Set MANUAL_TILL_ENABLED to true to bring it back.
+// Safaricom Daraja (STK Push and Dynamic QR) is the only method shown to users. The manual Till flow is
+// kept in the codebase (components/payment/ManualTillFlow.js) but switched OFF so it no longer confuses
+// people. Set MANUAL_TILL_ENABLED to true to bring it back.
 export const MANUAL_TILL_ENABLED = false;
 
-// Temporary KES 1 "B-Link STK Push Test" used only to get Tuma production approval.
-// Shown ONLY inside the admin Payments Dashboard. Set to false (and push) once Tuma approves production.
-// It creates payment_type='microtransaction' rows that can never activate a service or credit coins.
-export const TUMA_TEST_ENABLED = true;
-// Usernames (lowercase) of NON-admin accounts allowed to open /stk-test, e.g. the account you give Tuma's reviewers.
-// Admins can always open it. Change this to your reviewer account's username.
-export const TUMA_TEST_REVIEWERS = ['tumareview'];
-export const TUMA_TEST = { title: 'B-Link STK Push Test', amount: 1, paymentType: 'microtransaction' };
-
 // How long the app watches for the provider callback before showing "taking longer"
-export const TUMA_SLOW_AFTER_SECONDS = 60;
+export const PAYMENT_SLOW_AFTER_SECONDS = 60;
 
 // Subscription plans
 export const PLANS = {
@@ -156,7 +147,7 @@ export function canBoost(profile) {
   return ['pro','creator','business'].includes(getActivePlan(profile));
 }
 
-// ── Kenyan phone helpers (Tuma STK Push) ─────────────────────────
+// ── Kenyan phone helpers (M-Pesa STK Push) ─────────────────────────
 // Accepts 07XXXXXXXX, 01XXXXXXXX, 7XXXXXXXX, 2547XXXXXXXX, +2541XXXXXXXX (spaces/dashes ok).
 // Returns the 12-digit international form (2547XXXXXXXX) or null when invalid.
 export function normalizeKenyanPhone(input) {

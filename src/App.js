@@ -30,7 +30,7 @@ const PostDetail         = lazy(() => import('./pages/feed/PostDetail'));
 const CreatePost         = lazy(() => import('./pages/feed/CreatePost'));
 const AdminPanel         = lazy(() => import('./pages/admin/AdminPanel'));
 const PaymentsAdminPanel = lazy(() => import('./pages/admin/PaymentsAdminPanel'));
-const StkTestPage        = lazy(() => import('./pages/payments/StkTestPage'));
+const PaymentHistoryPage = lazy(() => import('./pages/monetisation/PaymentHistoryPage'));
 
 /* ── Chat — adjust these TWO lines to match YOUR actual file names ── */
 const Chats = lazy(() => import('./pages/chat/ChatList'));
@@ -210,10 +210,10 @@ function AppShell() {
           {/* Admin */}
           <Route path="/admin"          element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />
           <Route path="/admin/payments" element={<ProtectedRoute><PaymentsAdminPanel /></ProtectedRoute>} />
-          <Route path="/stk-test"       element={<ProtectedRoute><StkTestPage /></ProtectedRoute>} />
 
           {/* Monetisation */}
           <Route path="/premium"       element={<ProtectedRoute><MonetisationHub /></ProtectedRoute>} />
+          <Route path="/payments"      element={<ProtectedRoute><PaymentHistoryPage /></ProtectedRoute>} />
           <Route path="/subscription"  element={<ProtectedRoute><SubscriptionPage /></ProtectedRoute>} />
           <Route path="/coins"         element={<ProtectedRoute><CoinsPage /></ProtectedRoute>} />
           <Route path="/verification"  element={<ProtectedRoute><VerificationPage /></ProtectedRoute>} />

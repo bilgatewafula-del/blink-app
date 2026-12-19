@@ -1,14 +1,14 @@
 // src/components/PaymentModal.js
 // Universal payment modal used by ALL monetisation features.
 // Shell only: header, amount, and the active payment method.
-//  - Tuma M-Pesa STK Push is the method users see.
+//  - Safaricom M-Pesa (STK Push prompt or Dynamic QR) is what users see.
 //  - The legacy manual Till flow is hidden unless MANUAL_TILL_ENABLED is true (utils/paymentUtils.js).
 // NO service is activated here — payments stay pending until an admin confirms them.
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { X, DollarSign, Smartphone, Hash } from 'lucide-react';
 import { formatKES, MANUAL_TILL_ENABLED } from '../utils/paymentUtils';
-import TumaStkFlow from './payment/TumaStkFlow';
+import SafaricomPayFlow from './payment/SafaricomPayFlow';
 import ManualTillFlow from './payment/ManualTillFlow';
 
 /*
@@ -25,7 +25,7 @@ export default function PaymentModal({
   title, amount, paymentType, paymentMeta = {},
   description, onClose, onSuccess,
 }) {
-  const [method, setMethod] = useState('tuma');   // 'tuma' | 'manual' (manual only if enabled)
+  const [method, setMethod] = useState('mpesa');   // 'mpesa' | 'manual' (manual only if enabled)
   const createdRef = useRef(null);
 
   // Leave the modal: if a payment now exists, let the page refresh its lists.
@@ -82,7 +82,7 @@ export default function PaymentModal({
         {MANUAL_TILL_ENABLED && (
           <div className="mx-5 mt-4 grid grid-cols-2 gap-2 bg-[#F1F5F9] p-1 rounded-2xl" role="tablist">
             {[
-              { key: 'tuma',   label: 'M-Pesa prompt', Icon: Smartphone },
+              { key: 'mpesa',  label: 'M-Pesa',       Icon: Smartphone },
               { key: 'manual', label: 'Pay to Till',   Icon: Hash },
             ].map(({ key, label, Icon }) => (
               <button
@@ -95,8 +95,8 @@ export default function PaymentModal({
           </div>
         )}
 
-        {(!MANUAL_TILL_ENABLED || method === 'tuma') ? (
-          <TumaStkFlow
+        {(!MANUAL_TILL_ENABLED || method === 'mpesa') ? (
+          <SafaricomPayFlow
             title={title} amount={amount} paymentType={paymentType} paymentMeta={paymentMeta} description={description}
             onPaymentCreated={(p) => { createdRef.current = p; }}
             onDone={finish}
