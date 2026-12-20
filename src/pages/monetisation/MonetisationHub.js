@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PlanIcon } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { getActivePlan, formatNumber, PLANS } from '../../utils/paymentUtils';
-import { ArrowLeft, ChevronRight, Crown, Coins, Zap, BadgeCheck, Briefcase, Receipt } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Crown, Coins, Zap, BadgeCheck, Briefcase, Receipt, Store } from 'lucide-react';
 import { goBack } from '../../lib/nav';
 
 export default function MonetisationHub() {
@@ -56,6 +56,13 @@ export default function MonetisationHub() {
       path: '/business-page',
       color: '#FFD700',
       badge: isBusiness ? { label: 'Active', color: '#FFD700' } : null,
+    },
+    {
+      Icon: Store,
+      title: 'Business Hub',
+      subtitle: 'Profile, directory, sponsored campaigns and leads',
+      path: '/business',
+      color: '#7C3AED',
     },
     {
       Icon: Receipt,

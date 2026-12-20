@@ -9,7 +9,7 @@ import {
   X, Home, Compass, Bell, MessageCircle, User,
   Settings, HelpCircle, Info, Bookmark, Zap,
   Shield, DollarSign, CheckCircle, Building2,
-  Coins, Star, LogOut, ChevronRight, Bot,
+  Coins, Star, LogOut, ChevronRight, Bot, Store, Landmark, Briefcase,
 } from 'lucide-react';
 
 export default function Drawer({ isOpen, onClose }) {
@@ -101,11 +101,14 @@ export default function Drawer({ isOpen, onClose }) {
       badge: profile?.is_verified ? '✓ Active' : null                       },
     { icon: Building2,    label: 'Business Page',   path: '/business-page',
       badge: profile?.is_business ? 'Active' : null                         },
+    { icon: Briefcase,    label: 'Business Hub',    path: '/business'      },
+    { icon: Store,        label: 'Business Directory', path: '/directory'  },
   ];
 
   const ADMIN_ITEMS = [
     { icon: Shield,       label: 'Admin Panel',     path: '/admin'          },
     { icon: DollarSign,   label: 'Payments',        path: '/admin/payments' },
+    { icon: Landmark,     label: 'Monetisation',    path: '/admin/monetisation' },
   ];
 
   const SUPPORT = [

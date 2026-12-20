@@ -31,6 +31,14 @@ const CreatePost         = lazy(() => import('./pages/feed/CreatePost'));
 const AdminPanel         = lazy(() => import('./pages/admin/AdminPanel'));
 const PaymentsAdminPanel = lazy(() => import('./pages/admin/PaymentsAdminPanel'));
 const PaymentHistoryPage = lazy(() => import('./pages/monetisation/PaymentHistoryPage'));
+const BusinessDashboard     = lazy(() => import('./pages/business/BusinessDashboard'));
+const BusinessProfileEditor = lazy(() => import('./pages/business/BusinessProfileEditor'));
+const Directory             = lazy(() => import('./pages/business/Directory'));
+const BusinessProfileView   = lazy(() => import('./pages/business/BusinessProfileView'));
+const BusinessLeads         = lazy(() => import('./pages/business/BusinessLeads'));
+const SponsoredCampaigns    = lazy(() => import('./pages/business/SponsoredCampaigns'));
+const CampaignEditor        = lazy(() => import('./pages/business/CampaignEditor'));
+const MonetisationAdmin     = lazy(() => import('./pages/admin/MonetisationAdmin'));
 
 /* ── Chat — adjust these TWO lines to match YOUR actual file names ── */
 const Chats = lazy(() => import('./pages/chat/ChatList'));
@@ -214,6 +222,14 @@ function AppShell() {
           {/* Monetisation */}
           <Route path="/premium"       element={<ProtectedRoute><MonetisationHub /></ProtectedRoute>} />
           <Route path="/payments"      element={<ProtectedRoute><PaymentHistoryPage /></ProtectedRoute>} />
+          <Route path="/business"                  element={<ProtectedRoute><BusinessDashboard /></ProtectedRoute>} />
+          <Route path="/business/profile"          element={<ProtectedRoute><BusinessProfileEditor /></ProtectedRoute>} />
+          <Route path="/business/leads"            element={<ProtectedRoute><BusinessLeads /></ProtectedRoute>} />
+          <Route path="/business/campaigns"        element={<ProtectedRoute><SponsoredCampaigns /></ProtectedRoute>} />
+          <Route path="/business/campaigns/:id"    element={<ProtectedRoute><CampaignEditor /></ProtectedRoute>} />
+          <Route path="/directory"                 element={<ProtectedRoute><Directory /></ProtectedRoute>} />
+          <Route path="/directory/:slug"           element={<ProtectedRoute><BusinessProfileView /></ProtectedRoute>} />
+          <Route path="/admin/monetisation"        element={<ProtectedRoute><MonetisationAdmin /></ProtectedRoute>} />
           <Route path="/subscription"  element={<ProtectedRoute><SubscriptionPage /></ProtectedRoute>} />
           <Route path="/coins"         element={<ProtectedRoute><CoinsPage /></ProtectedRoute>} />
           <Route path="/verification"  element={<ProtectedRoute><VerificationPage /></ProtectedRoute>} />
