@@ -7,6 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import Avatar from '../Avatar';
 import StoryViewer from './StoryViewer';
 import StoryComposer from './StoryComposer';
+import SponsoredStory from '../commerce/SponsoredStory';
+import { getSponsoredPlacements } from '../../lib/commerceApi';
 import { fetchStoryFeed, getCachedFeed, groupStories, patchCachedFeed } from '../../lib/stories';
 
 function Ring({ group, own, onOpen, onAdd }) {
@@ -58,6 +60,8 @@ export default function StoryRail() {
   const [viewer, setViewer] = useState(null);      // { groups, start }
   const [composer, setComposer] = useState(false);
   const timer = useRef(null);
+  const [sponsoredStory, setSponsoredStory] = useState(null);   // clearly labelled "Sponsored" circle
+  useEffect(() => { let off = false; getSponsoredPlacements('story', 1).then((r) => { if (!off) setSponsoredStory(r[0] || null); }); return () => { off = true; }; }, []);
 
   const load = useCallback(async () => {
     try { setRows(await fetchStoryFeed()); } catch { /* keep what we have */ }
@@ -136,6 +140,7 @@ export default function StoryRail() {
       <div className="mx-3 mt-3 bl-story-card rounded-2xl">
         <div className="flex gap-2 overflow-x-auto px-2.5 pt-2.5 pb-2" style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
           <Ring group={ownGroup} own onOpen={() => (own ? open(own) : setComposer(true))} onAdd={() => setComposer(true)} />
+          {sponsoredStory && <SponsoredStory campaign={sponsoredStory} viewerId={me} />}
           {loading
             ? [0, 1, 2, 3].map((i) => <RingSkeleton key={i} />)
             : friends.map((g) => <Ring key={g.userId} group={g} onOpen={() => open(g)} />)}
