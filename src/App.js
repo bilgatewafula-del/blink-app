@@ -9,6 +9,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { startPresence, stopPresence } from './lib/presence';
 import { supabase } from './lib/supabaseClient';
 import { adoptServerSettings } from './lib/prefs';
+import ReferralClaim from './pages/affiliate/ReferralClaim';
 
 /* ── Lazy pages — paths match REAL folder structure ── */
 const Login              = lazy(() => import('./pages/auth/Login'));
@@ -31,6 +32,34 @@ const CreatePost         = lazy(() => import('./pages/feed/CreatePost'));
 const AdminPanel         = lazy(() => import('./pages/admin/AdminPanel'));
 const PaymentsAdminPanel = lazy(() => import('./pages/admin/PaymentsAdminPanel'));
 const PaymentHistoryPage = lazy(() => import('./pages/monetisation/PaymentHistoryPage'));
+const BusinessDashboard     = lazy(() => import('./pages/business/BusinessDashboard'));
+const BusinessProfileEditor = lazy(() => import('./pages/business/BusinessProfileEditor'));
+const Directory             = lazy(() => import('./pages/business/Directory'));
+const BusinessProfileView   = lazy(() => import('./pages/business/BusinessProfileView'));
+const BusinessLeads         = lazy(() => import('./pages/business/BusinessLeads'));
+const SponsoredCampaigns    = lazy(() => import('./pages/business/SponsoredCampaigns'));
+const CampaignEditor        = lazy(() => import('./pages/business/CampaignEditor'));
+const MonetisationAdmin     = lazy(() => import('./pages/admin/MonetisationAdmin'));
+const Marketplace           = lazy(() => import('./pages/market/Marketplace'));
+const ServiceDetail         = lazy(() => import('./pages/market/ServiceDetail'));
+const MyServices            = lazy(() => import('./pages/market/MyServices'));
+const ServiceEditor         = lazy(() => import('./pages/market/ServiceEditor'));
+const Orders                = lazy(() => import('./pages/market/Orders'));
+const OrderDetail           = lazy(() => import('./pages/market/OrderDetail'));
+const Earnings              = lazy(() => import('./pages/market/Earnings'));
+const Events                = lazy(() => import('./pages/events/Events'));
+const EventDetail           = lazy(() => import('./pages/events/EventDetail'));
+const MyTickets             = lazy(() => import('./pages/events/MyTickets'));
+const OrganizerEvents       = lazy(() => import('./pages/events/OrganizerEvents'));
+const EventEditor           = lazy(() => import('./pages/events/EventEditor'));
+const TicketScanner         = lazy(() => import('./pages/events/TicketScanner'));
+const BrandDeals            = lazy(() => import('./pages/brand/BrandDeals'));
+const BrandDealDetail       = lazy(() => import('./pages/brand/BrandDealDetail'));
+const BrandCampaigns        = lazy(() => import('./pages/brand/BrandCampaigns'));
+const BrandCampaignEditor   = lazy(() => import('./pages/brand/BrandCampaignEditor'));
+const AffiliateHub          = lazy(() => import('./pages/affiliate/AffiliateHub'));
+const AffiliatePrograms     = lazy(() => import('./pages/affiliate/AffiliatePrograms'));
+const ReferralLanding       = lazy(() => import('./pages/affiliate/ReferralLanding'));
 
 /* ── Chat — adjust these TWO lines to match YOUR actual file names ── */
 const Chats = lazy(() => import('./pages/chat/ChatList'));
@@ -170,6 +199,7 @@ function AppShell() {
     <>
       <NetworkBanner />
       <PushBridge />
+      <ReferralClaim />
       <ChatBridge />
       <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
@@ -214,6 +244,34 @@ function AppShell() {
           {/* Monetisation */}
           <Route path="/premium"       element={<ProtectedRoute><MonetisationHub /></ProtectedRoute>} />
           <Route path="/payments"      element={<ProtectedRoute><PaymentHistoryPage /></ProtectedRoute>} />
+          <Route path="/business"                  element={<ProtectedRoute><BusinessDashboard /></ProtectedRoute>} />
+          <Route path="/business/profile"          element={<ProtectedRoute><BusinessProfileEditor /></ProtectedRoute>} />
+          <Route path="/business/leads"            element={<ProtectedRoute><BusinessLeads /></ProtectedRoute>} />
+          <Route path="/business/campaigns"        element={<ProtectedRoute><SponsoredCampaigns /></ProtectedRoute>} />
+          <Route path="/business/campaigns/:id"    element={<ProtectedRoute><CampaignEditor /></ProtectedRoute>} />
+          <Route path="/directory"                 element={<ProtectedRoute><Directory /></ProtectedRoute>} />
+          <Route path="/directory/:slug"           element={<ProtectedRoute><BusinessProfileView /></ProtectedRoute>} />
+          <Route path="/admin/monetisation"        element={<ProtectedRoute><MonetisationAdmin /></ProtectedRoute>} />
+          <Route path="/r/:code"                   element={<ReferralLanding />} />
+          <Route path="/services"                  element={<ProtectedRoute><Marketplace /></ProtectedRoute>} />
+          <Route path="/services/:id"              element={<ProtectedRoute><ServiceDetail /></ProtectedRoute>} />
+          <Route path="/business/services"         element={<ProtectedRoute><MyServices /></ProtectedRoute>} />
+          <Route path="/business/services/:id"     element={<ProtectedRoute><ServiceEditor /></ProtectedRoute>} />
+          <Route path="/orders"                    element={<ProtectedRoute><Orders /></ProtectedRoute>} />
+          <Route path="/orders/:id"                element={<ProtectedRoute><OrderDetail /></ProtectedRoute>} />
+          <Route path="/business/earnings"         element={<ProtectedRoute><Earnings /></ProtectedRoute>} />
+          <Route path="/events"                    element={<ProtectedRoute><Events /></ProtectedRoute>} />
+          <Route path="/events/:id"                element={<ProtectedRoute><EventDetail /></ProtectedRoute>} />
+          <Route path="/tickets"                   element={<ProtectedRoute><MyTickets /></ProtectedRoute>} />
+          <Route path="/business/events"           element={<ProtectedRoute><OrganizerEvents /></ProtectedRoute>} />
+          <Route path="/business/events/:id"       element={<ProtectedRoute><EventEditor /></ProtectedRoute>} />
+          <Route path="/business/events/:id/scan"  element={<ProtectedRoute><TicketScanner /></ProtectedRoute>} />
+          <Route path="/brand-deals"               element={<ProtectedRoute><BrandDeals /></ProtectedRoute>} />
+          <Route path="/brand-deals/:id"           element={<ProtectedRoute><BrandDealDetail /></ProtectedRoute>} />
+          <Route path="/business/brand"            element={<ProtectedRoute><BrandCampaigns /></ProtectedRoute>} />
+          <Route path="/business/brand/:id"        element={<ProtectedRoute><BrandCampaignEditor /></ProtectedRoute>} />
+          <Route path="/affiliate"                 element={<ProtectedRoute><AffiliateHub /></ProtectedRoute>} />
+          <Route path="/business/affiliate"        element={<ProtectedRoute><AffiliatePrograms /></ProtectedRoute>} />
           <Route path="/subscription"  element={<ProtectedRoute><SubscriptionPage /></ProtectedRoute>} />
           <Route path="/coins"         element={<ProtectedRoute><CoinsPage /></ProtectedRoute>} />
           <Route path="/verification"  element={<ProtectedRoute><VerificationPage /></ProtectedRoute>} />

@@ -64,7 +64,7 @@ function pickMessage(data) {
 /** Authenticated POST to one of OUR Edge Functions.
  *  Plain fetch (not supabase.functions.invoke): the shared client adds extra global headers that an Edge
  *  Function's CORS allow-list may not include. We send only authorization, apikey and content-type. */
-async function callFunction(name, body) {
+export async function callFunction(name, body) {
   const base = process.env.REACT_APP_SUPABASE_URL;
   const anon = process.env.REACT_APP_SUPABASE_ANON_KEY;
 

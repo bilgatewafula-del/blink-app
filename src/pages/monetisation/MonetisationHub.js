@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PlanIcon } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { getActivePlan, formatNumber, PLANS } from '../../utils/paymentUtils';
-import { ArrowLeft, ChevronRight, Crown, Coins, Zap, BadgeCheck, Briefcase, Receipt } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Crown, Coins, Zap, BadgeCheck, Briefcase, Receipt, Store, ShoppingBag, CalendarDays, Handshake, Percent } from 'lucide-react';
 import { goBack } from '../../lib/nav';
 
 export default function MonetisationHub() {
@@ -57,6 +57,17 @@ export default function MonetisationHub() {
       color: '#FFD700',
       badge: isBusiness ? { label: 'Active', color: '#FFD700' } : null,
     },
+    {
+      Icon: Store,
+      title: 'Business Hub',
+      subtitle: 'Profile, directory, sponsored campaigns and leads',
+      path: '/business',
+      color: '#7C3AED',
+    },
+    { Icon: ShoppingBag, title: 'Services marketplace', subtitle: 'Hire professionals or sell your skills', path: '/services', color: '#7C3AED' },
+    { Icon: CalendarDays, title: 'Events and tickets', subtitle: 'Find events, book and manage tickets', path: '/events', color: '#7C3AED' },
+    { Icon: Handshake, title: 'Brand deals', subtitle: 'Get paid to create for brands', path: '/brand-deals', color: '#7C3AED' },
+    { Icon: Percent, title: 'Affiliate programme', subtitle: 'Earn commission on referrals', path: '/affiliate', color: '#7C3AED' },
     {
       Icon: Receipt,
       title: 'Payment History',

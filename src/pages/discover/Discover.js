@@ -6,6 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { formatNumber } from '../../utils/formatNumber';
 import { Search, X, ChevronRight, Hash, Users, Flame, Sparkles, Clock, FileText, SearchX } from 'lucide-react';
 import PostCard from '../../components/PostCard';
+import SponsoredCard from '../../components/commerce/SponsoredCard';
+import { getSponsoredPlacements } from '../../lib/commerceApi';
 import Avatar from '../../components/Avatar';
 import FollowButton from '../../components/FollowButton';
 import { EmptyState, RoleIcon, Spinner } from '../../components/ui';
@@ -129,6 +131,8 @@ function HashtagRow({ tag, count, rank }) {
 export default function Discover() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [sponsoredAd, setSponsoredAd] = useState(null);   // one clearly labelled sponsored card, if the server returns an eligible campaign
+  useEffect(() => { let off = false; getSponsoredPlacements('discover', 1).then((r) => { if (!off) setSponsoredAd(r[0] || null); }); return () => { off = true; }; }, []);
 
   const [mainTab, setMainTab] = useState('trending');
   const [posts, setPosts] = useState([]);
@@ -369,6 +373,7 @@ export default function Discover() {
 
           {['trending', 'foryou', 'new'].includes(mainTab) && (
             <div>
+              {sponsoredAd && <SponsoredCard campaign={sponsoredAd} viewerId={user?.id} />}
               {fetchError && !loading && (
                 <div className="mx-4 mt-4 p-4 bl-error rounded-2xl">
                   <p className="bl-err-text text-sm font-semibold">Could not load posts</p>

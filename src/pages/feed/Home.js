@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, Fragment } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Bell, RefreshCw, Feather, Menu, WifiOff, ChevronUp, Users, Search, Flame } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
@@ -7,6 +7,8 @@ import Drawer from '../../components/Drawer';
 import PostCard from '../../components/PostCard';
 import StoryRail from '../../components/stories/StoryRail';
 import CreatePostCard from '../../components/CreatePostCard';
+import SponsoredCard from '../../components/commerce/SponsoredCard';
+import { getSponsoredPlacements } from '../../lib/commerceApi';
 
 const POSTS_PER_PAGE = 15;
 const LOAD_TIMEOUT_MS = 12000;
@@ -82,6 +84,7 @@ export default function Home() {
   const skipFirstLoad = useRef(!!restored.current);
   const [activeTab,      setActiveTab]      = useState(restored.current ? restored.current.tab : 'foryou');
   const [posts,          setPosts]          = useState(restored.current ? restored.current.posts : []);
+  const [sponsored,      setSponsored]      = useState([]);   // clearly labelled ads; empty until the server returns eligible campaigns
   const [loading,        setLoading]        = useState(!restored.current);
   const [loadingMore,    setLoadingMore]    = useState(false);
   const [hasMore,        setHasMore]        = useState(restored.current ? restored.current.hasMore : true);
@@ -111,6 +114,11 @@ export default function Home() {
   const isOfflineRef = useRef(isOffline);
   const activeTabRef = useRef(activeTab);
   useEffect(() => { loadingRef.current = loading; }, [loading]);
+  useEffect(() => {
+    let off = false;
+    getSponsoredPlacements('feed', 3).then((rows) => { if (!off) setSponsored(rows); });
+    return () => { off = true; };
+  }, []);
   useEffect(() => { isOfflineRef.current = isOffline; }, [isOffline]);
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
 
@@ -701,8 +709,13 @@ export default function Home() {
 
         {!loading && posts.length > 0 && (
           <>
-            {posts.map(post => (
-              <PostCard key={post.id} post={post} currentUser={user} onRefresh={refreshFeed} />
+            {posts.map((post, i) => (
+              <Fragment key={post.id}>
+                <PostCard post={post} currentUser={user} onRefresh={refreshFeed} />
+                {sponsored.length > 0 && (i + 1) % 6 === 0 && sponsored[Math.floor(i / 6) % sponsored.length] && (
+                  <SponsoredCard campaign={sponsored[Math.floor(i / 6) % sponsored.length]} viewerId={user?.id} />
+                )}
+              </Fragment>
             ))}
             <div ref={loadMoreRef} className="flex justify-center py-6 min-h-[60px]">
               {loadingMore && (
