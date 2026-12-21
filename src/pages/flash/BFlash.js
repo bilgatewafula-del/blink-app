@@ -3,10 +3,11 @@
 // Same account, same posts table, same likes / saves / comments / share / block systems.
 // Videos appear here (and on profiles) but never on Home.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import GiftSheet from '../../components/growth/GiftSheet';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  Heart, MessageCircle, Bookmark, Share2, EllipsisVertical, Play, Pause, Volume2, VolumeX,
+  Heart, MessageCircle, Bookmark, Share2, Gift, EllipsisVertical, Play, Pause, Volume2, VolumeX,
   Plus, X, Zap, Flag, Settings, Clapperboard, EyeOff, BellOff, Ban, RefreshCw, Link2,
   Maximize, Pin, PinOff, Pencil, Trash2, Eye, Globe, Users, Lock, MessageSquareOff, User, Check,
   HeartCrack, RotateCcw, Columns2, Combine, Search, BarChart3, Captions, Film,
@@ -137,7 +138,7 @@ const withTimeout = (promise, ms = LOAD_TIMEOUT) => Promise.race([
 const parseTags = (text) => [...new Set((text || '').split(/[\s,]+/).map((t) => t.replace(/^#/, '').replace(/[^\w]/g, '')).filter(Boolean))].slice(0, 15);
 
 /* ── small shared UI ── */
-const TONE = { like: '#FF4D6D', comment: '#4DB6FF', save: '#FFC24D', share: '#34D6A0', more: '#FFFFFF' };
+const TONE = { like: '#FF4D6D', comment: '#4DB6FF', save: '#FFC24D', share: '#34D6A0', gift: '#C084FC', more: '#FFFFFF' };
 
 function RailButton({ icon: Icon, label, count, active, fill, tone = '#fff', anim, onClick }) {
   const [n, setN] = useState(0);
@@ -310,7 +311,7 @@ function CreatorPanel({ post, isMe, onClose, onOpenProfile, onMute, onBlock }) {
 function Slide({
   post, active, isNext, muted, canPlay, split, loopVideo, saver, speed, toggleReq, st, isMine,
   leftHanded, clean, showProgress, quality, onSource, rel, onFollow, showCaptions, onPoll,
-  onVideoRef, onSoundBlocked, onLike, onDoubleLike, onComment, onSave, onShare, onMore, onLongPress,
+  onVideoRef, onSoundBlocked, onLike, onDoubleLike, onComment, onSave, onShare, onGift, onMore, onLongPress,
   onCreator, onEnded, onMention, onHashtag,
 }) {
   const vref = useRef(null);
@@ -641,6 +642,7 @@ function Slide({
             <RailButton icon={Heart} label={st.liked ? 'Unlike' : 'Like'} active={st.liked} fill tone={TONE.like} anim="bfPop" count={st.likes} onClick={onLike} />
             <RailButton icon={MessageCircle} label="Comments" tone={TONE.comment} anim="bfBounce" count={st.comments} onClick={onComment} />
             <RailButton icon={Bookmark} label={st.saved ? 'Remove from saved' : 'Save'} active={st.saved} fill tone={TONE.save} anim="bfSwing" onClick={onSave} />
+            {!isMine && <RailButton icon={Gift} label="Send a gift" tone={TONE.gift} anim="bfPop" onClick={onGift} />}
             <RailButton icon={Share2} label="Share" tone={TONE.share} anim="bfNudge" onClick={onShare} />
             <RailButton icon={EllipsisVertical} label="Video options" tone={TONE.more} anim="bfWiggle" onClick={onMore} />
           </div>
@@ -676,6 +678,7 @@ export default function BFlash() {
   const [creatorId, setCreatorId] = useState(null);
   const [menuId, setMenuId] = useState(null);
   const [shareFor, setShareFor] = useState(null);
+  const [giftFor, setGiftFor] = useState(null);
   const [panel, setPanel] = useState(null);        // { type, id } for edit | visibility | insights | report | confirm-delete | confirm-block
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toggleReq, setToggleReq] = useState({ id: null, n: 0 });
@@ -1158,6 +1161,7 @@ export default function BFlash() {
                     onComment={() => setCommentsId(p.id)}
                     onSave={() => save(p)}
                     onShare={() => setShareFor(p)}
+                    onGift={() => setGiftFor(p)}
                     onMore={() => setMenuId(p.id)}
                     onLongPress={() => setMenuId(p.id)}
                     onCreator={() => setCreatorId(p.id)}
@@ -1287,6 +1291,10 @@ export default function BFlash() {
         )}
       </div>
 
+      {giftFor && createPortal(
+        <GiftSheet target={{ type: 'flash_video', id: giftFor.id, ownerName: giftFor.users?.display_name }} onClose={() => setGiftFor(null)} />,
+        document.body
+      )}
       {shareFor && createPortal(
         <ShareSheet post={shareFor} onClose={() => setShareFor(null)} onDone={(m) => { setShareFor(null); if (m) say(m); }} />,
         document.body

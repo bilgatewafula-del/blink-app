@@ -26,6 +26,7 @@ export default function CommercePayFlow({ intentId, title, onClose, onPaid }) {
   const [phase, setPhase]     = useState('loading'); // loading|form|sending|waiting|paid|failed|unavailable
   const [error, setError]     = useState('');
   const [elapsed, setElapsed] = useState(0);
+  const [liveQr, setLiveQr] = useState(null);   // QR returned by commerce-pay-start, used until the intent row carries it
   const startedRef = useRef(false);
   const unwatch = useRef(null);
   const paidOnce = useRef(false);
@@ -81,7 +82,8 @@ export default function CommercePayFlow({ intentId, title, onClose, onPaid }) {
     setError(''); setPhase('sending');
     if (normalized) savePhone(formatPhoneLocal(normalized).replace(/\s/g, ''));
     try {
-      await startCommercePayment({ intentId, method, phone: method === 'stk_push' ? normalized : undefined });
+      const started = await startCommercePayment({ intentId, method, phone: method === 'stk_push' ? normalized : undefined });
+      if (started?.qr_code) setLiveQr(started.qr_code);
       startedRef.current = true;
     } catch (e) {
       if (e?.kind === 'ambiguous') {
@@ -96,7 +98,7 @@ export default function CommercePayFlow({ intentId, title, onClose, onPaid }) {
     track();
   };
 
-  const qr = normalizeQrImage(intent?.provider_payload?.qr_code);
+  const qr = normalizeQrImage(intent?.provider_payload?.qr_code || liveQr);
   const amount = intent ? formatMoney(intent.amount, intent.currency) : '';
   const receipt = intent?.provider_payload?.receipt || null;
   const step = phase === 'paid' ? 3 : (intent?.provider_payload?.callback_received ? 2 : 1);

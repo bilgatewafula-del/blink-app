@@ -24,6 +24,10 @@ export class BackendUnavailable extends ApiError {
 export function friendly(error) {
   const msg = error?.message || '';
   const code = error?.code || '';
+  if (code === 'PGRST301' || code === 'PGRST303' || /jwt (is )?expired|invalid jwt|jwt expired|not authenticated/i.test(msg)) {
+    return 'Your session has expired. Please sign in again.';
+  }
+  if (/timeout|timed out|aborted/i.test(msg)) return 'The request timed out. Check your connection and try again.';
   if (code === '42501' || /row-level security|permission denied/i.test(msg)) {
     if (/not signed in/i.test(msg)) return 'Please sign in again.';
     if (/does not belong/i.test(msg)) return 'That business does not belong to your account.';
@@ -53,6 +57,12 @@ export async function rpc(name, args = {}) {
 export function unwrap({ data, error }) {
   if (error) throw new ApiError(friendly(error), error.code);
   return data;
+}
+
+/** Stable, collision-resistant key for one user action. Generate it once per action and reuse it on retries. */
+export function newEventKey() {
+  try { if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, ''); } catch { /* fall through */ }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 }
 
 /* ── business profiles ─────────────────────────────────────────── */
@@ -218,8 +228,19 @@ export async function getSponsoredPlacements(placement, limit = 3) {
   } catch { return []; }          // ads must never break the feed
 }
 
-export function recordSponsoredEvent(campaignId, type, eventKey) {
-  return rpc('sponsored_record_event', { p_campaign_id: campaignId, p_event_type: type, p_event_key: eventKey }).catch(() => null);
+/** Reports an impression/click. The key is stable for the action, so the one automatic retry can never double-charge:
+ *  the server de-duplicates on (campaign, type, key). Failures are swallowed so ads never break a screen. */
+export async function recordSponsoredEvent(campaignId, type, eventKey) {
+  const args = { p_campaign_id: campaignId, p_event_type: type, p_event_key: eventKey };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { data, error } = await supabase.rpc('sponsored_record_event', args);
+      if (!error) return data;
+      if (isMissingFn(error) || ['42501', '54000', 'P0001', '22023'].includes(error.code)) return null;   // definitive: do not retry
+    } catch { /* network: retry once with the same key */ }
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
+  }
+  return null;
 }
 
 /* ── commerce payments ─────────────────────────────────────────── */
@@ -245,10 +266,15 @@ export function watchIntent(id, onRow) {
   return () => { stopped = true; clearTimeout(timer); supabase.removeChannel(ch); };
 }
 
+/** Wire values for `commerce-pay-start`'s `method`. Matches docs/REVENUE_BACKEND_CONTRACT.md §2.1.
+ *  The owner hand-off example shows "mpesa"; if the deployed function expects that instead, change ONLY this map
+ *  (see docs/INTEGRATION_REPORT.md, item 1). */
+export const PAY_METHOD_WIRE = { stk_push: 'stk_push', dynamic_qr: 'dynamic_qr' };
+
 /** Starts STK Push or Dynamic QR for an intent. Amount comes from the server-side intent only. */
 export async function startCommercePayment({ intentId, method, phone }) {
   try {
-    return await callFunction('commerce-pay-start', { intent_id: intentId, method, ...(phone ? { phone } : {}) });
+    return await callFunction('commerce-pay-start', { intent_id: intentId, method: PAY_METHOD_WIRE[method] || method, ...(phone ? { phone } : {}) });
   } catch (e) {
     if (e?.code === 'http_404') throw new BackendUnavailable('commerce-pay-start');
     throw e;
@@ -279,19 +305,10 @@ export async function adminCount(kind) {
   return count || 0;
 }
 
-/** Uses the audited RPC when deployed; otherwise falls back to a direct admin update (RLS-limited to admins). */
-export async function adminDecide(kind, id, decision, note, adminId) {
-  const m = MODERATION[kind];
-  try {
-    return await rpc('admin_moderate_commerce', { p_kind: kind, p_id: id, p_decision: decision, p_note: note || null });
-  } catch (e) {
-    if (!(e instanceof BackendUnavailable)) throw e;
-  }
-  const status = decision === 'approve' ? m.approve : m.reject;
-  const patch = { [m.statusCol]: status };
-  if (m.reviewCols) Object.assign(patch, { reviewed_by: adminId, reviewed_at: new Date().toISOString(), moderation_note: note || null });
-  return unwrap(await supabase.from(m.table).update(patch).eq('id', id).select('id').single());
-}
+/** Moderation always goes through the audited, server-authorised RPC. There is deliberately no direct-table fallback:
+ *  if the RPC is unavailable the admin sees a clear message instead of an unaudited write. */
+export const adminDecide = (kind, id, decision, note) =>
+  rpc('admin_moderate_commerce', { p_kind: kind, p_id: id, p_decision: decision, p_note: note || null });
 
 export async function adminSetBusinessState(id, patch, adminId) {
   const row = { ...patch };
@@ -322,3 +339,65 @@ export const adminReviewSettlement = (id, decision, reference, note) =>
 export const adminResolveDispute = (id, resolution, note) =>
   rpc('admin_resolve_dispute', { p_dispute_id: id, p_resolution: resolution, p_note: note || null });
 export const adminRevenueSummary = () => rpc('admin_revenue_summary', {});
+
+/* ── backend contract check (admin diagnostics) ────────────────── */
+export const CONTRACT = {
+  core: [
+    'admin_moderate_commerce', 'admin_resolve_dispute', 'admin_revenue_summary', 'admin_review_settlement',
+    'business_lead_set_status', 'commerce_fund_sponsored_campaign', 'commerce_unlock_lead',
+    'sponsored_campaign_resume', 'sponsored_campaign_stats', 'sponsored_get_placements', 'sponsored_record_event',
+  ],
+  expansion: [
+    'commerce_buy_digital_product', 'commerce_send_creator_tip', 'commerce_join_paid_community',
+    'commerce_subscribe_business_tools', 'commerce_book_workshop', 'commerce_feature_job',
+    'commerce_feature_classified', 'commerce_fund_sponsored_competition', 'digital_product_set_asset',
+  ],
+  growth: [
+    'cosmetics_catalog', 'commerce_buy_cosmetic', 'cosmetic_equip', 'cosmetic_unequip', 'get_equipped_cosmetics',
+    'premium_username_quote', 'commerce_claim_premium_username', 'gifts_catalog', 'send_gift', 'my_gift_wallet',
+    'my_gift_history', 'request_gift_withdrawal', 'admin_list_gift_withdrawals', 'admin_review_gift_withdrawal',
+    'promotion_packages_list', 'commerce_create_promotion', 'my_promotions', 'challenge_packages_list',
+    'challenges_live', 'challenge_detail', 'commerce_fund_challenge', 'get_sponsor_banner', 'admin_review_challenge',
+    'my_entitlements', 'my_profile_analytics', 'schedule_post', 'my_scheduled_posts', 'cancel_scheduled_post',
+    'business_bundles_list', 'commerce_buy_business_bundle', 'my_bundle_purchases', 'public_fee_schedule',
+  ],
+  functions: ['commerce-pay-start', 'commerce-deliver-digital-product'],
+};
+
+/** Checks whether an RPC exists WITHOUT running it. A deliberately unknown argument name can never match a real
+ *  signature, so PostgREST refuses before executing anything; for an existing function its error hint names the
+ *  real signature. */
+export async function probeRpc(name) {
+  try {
+    const { error } = await supabase.rpc(name, { __contract_probe__: true });
+    if (!error) return { name, state: 'present', signature: '' };
+    if (error.code === 'PGRST202') {
+      const m = new RegExp(`${name}\\(([^)]*)\\)`).exec(`${error.hint || ''} ${error.details || ''}`);
+      return m ? { name, state: 'present', signature: m[1].trim() || '(no arguments)' } : { name, state: 'missing', signature: '' };
+    }
+    return { name, state: 'present', signature: '' };      // any other error means the name resolved
+  } catch (e) { return { name, state: 'unknown', signature: '', note: e?.message || 'Network error' }; }
+}
+
+/** CORS preflight only: it never invokes the function body. 404 = not deployed. */
+export async function probeFunction(name) {
+  const base = process.env.REACT_APP_SUPABASE_URL;
+  if (!base) return { name, state: 'unknown', signature: '', note: 'No project URL configured' };
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(`${base}/functions/v1/${name}`, { method: 'OPTIONS', signal: ctl.signal });
+    return { name, state: res.status === 404 ? 'missing' : 'present', signature: '', note: `HTTP ${res.status}` };
+  } catch (e) { return { name, state: 'unknown', signature: '', note: 'Could not reach the function endpoint' }; }
+  finally { clearTimeout(t); }
+}
+
+export async function checkContract() {
+  const [core, expansion, growth, functions] = await Promise.all([
+    Promise.all(CONTRACT.core.map(probeRpc)),
+    Promise.all(CONTRACT.expansion.map(probeRpc)),
+    Promise.all(CONTRACT.growth.map(probeRpc)),
+    Promise.all(CONTRACT.functions.map(probeFunction)),
+  ]);
+  return { core, expansion, growth, functions };
+}

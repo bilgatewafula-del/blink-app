@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, RefreshCw, ExternalLink } from 'lucide-react';
 import { formatTime } from '../../utils/formatTime';
 import { goBack } from '../../lib/nav';
+import SponsorBanner from '../../components/growth/SponsorBanner';
 
 const CATEGORIES = [
   'all',
@@ -234,6 +235,8 @@ const News = () => {
           ))}
         </div>
       </div>
+
+      <div className="px-4 mt-4 empty:hidden"><SponsorBanner slot="trends_top" /></div>
 
       {/* TOP STORY */}
       {news.length > 0 && (

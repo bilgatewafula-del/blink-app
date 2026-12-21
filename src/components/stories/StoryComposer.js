@@ -3,6 +3,8 @@ import { useState, useRef, useEffect } from 'react';
 import { X, Type, Image as ImageIcon, Camera, Send, Palette, Users } from 'lucide-react';
 import useViewport from '../../lib/useViewport';
 import { STORY_BACKGROUNDS, bgCss, textSizeFor } from '../../lib/storyPalette';
+import { getCosmeticsCatalog } from '../../lib/growthApi';
+import { safeTokens, storyBgKey, storyGradient } from '../../lib/cosmeticsLib';
 import { createTextStory, createImageStory } from '../../lib/stories';
 import { Spinner } from '../ui';
 
@@ -15,6 +17,7 @@ export default function StoryComposer({ onClose, onCreated }) {
   const [mode, setMode] = useState('text');
   const [text, setText] = useState('');
   const [bgIdx, setBgIdx] = useState(() => Math.floor(Math.random() * STORY_BACKGROUNDS.length));
+  const [owned, setOwned] = useState([]);   // purchased story backgrounds (empty until the shop backend is enabled)
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [caption, setCaption] = useState('');
@@ -31,7 +34,13 @@ export default function StoryComposer({ onClose, onCreated }) {
     if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
   }, [text, mode]);
 
-  const bg = STORY_BACKGROUNDS[bgIdx];
+  useEffect(() => {
+    let off = false;
+    getCosmeticsCatalog().then((rows) => { if (off) return; setOwned(rows.filter((r) => r.kind === 'story_background' && r.owned).map((r) => safeTokens('story_background', r.tokens)).filter(Boolean).map((t) => ({ key: storyBgKey(t), css: storyGradient(t) }))); }).catch(() => {});
+    return () => { off = true; };
+  }, []);
+  const palette = [...STORY_BACKGROUNDS, ...owned];
+  const bg = palette[bgIdx] || STORY_BACKGROUNDS[0];
 
   const pick = (e) => {
     const f = e.target.files?.[0];
@@ -75,7 +84,7 @@ export default function StoryComposer({ onClose, onCreated }) {
           <Users size={13} /> Friends only · 24 hours
         </div>
         {mode === 'text' ? (
-          <button onClick={() => setBgIdx((i) => (i + 1) % STORY_BACKGROUNDS.length)} aria-label="Change background"
+          <button onClick={() => setBgIdx((i) => (i + 1) % palette.length)} aria-label="Change background"
             className="w-10 h-10 rounded-full bg-black/40 flex items-center justify-center text-white"><Palette size={20} /></button>
         ) : <span className="w-10" />}
       </div>
@@ -125,7 +134,7 @@ export default function StoryComposer({ onClose, onCreated }) {
 
         {mode === 'text' && (
           <div className="flex gap-2.5 overflow-x-auto pb-3 px-1" style={{ scrollbarWidth: 'none' }}>
-            {STORY_BACKGROUNDS.map((b, i) => (
+            {palette.map((b, i) => (
               <button key={b.key} onClick={() => setBgIdx(i)} aria-label={`Background ${b.key}`}
                 className="w-8 h-8 rounded-full flex-shrink-0 transition-transform"
                 style={{ background: b.css, border: i === bgIdx ? '2.5px solid #fff' : '2px solid rgba(255,255,255,.25)', transform: i === bgIdx ? 'scale(1.12)' : 'none' }} />

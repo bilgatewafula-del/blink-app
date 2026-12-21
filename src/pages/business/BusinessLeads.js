@@ -51,7 +51,12 @@ export default function BusinessLeads() {
 
   const unlock = async (lead) => {
     setBusyId(lead.id); setError('');
-    try { const r = await unlockLead(lead.id); setPay({ intentId: r.intent_id, title: 'Unlock lead contact details' }); }
+    try {
+      const r = await unlockLead(lead.id);
+      if (r?.unlocked) await load(page);                       // already unlocked: just refresh the view
+      else if (r?.intent_id) setPay({ intentId: r.intent_id, title: 'Unlock lead contact details' });
+      else throw new Error('The server did not return a payment. Please try again.');
+    }
     catch (e) { setError(e.message); }
     setBusyId('');
   };

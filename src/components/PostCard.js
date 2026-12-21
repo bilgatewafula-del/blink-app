@@ -1,5 +1,6 @@
 import { memo, useState, useEffect, useRef, useCallback } from 'react';
 import VerifiedBadge from './VerifiedBadge';
+import GiftSheet from './growth/GiftSheet';
 import { feedImageUrl } from '../lib/imageUtils';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
@@ -8,7 +9,7 @@ import { formatTime } from '../utils/formatTime';
 import { formatNumber } from '../utils/formatNumber';
 import { notifyAdminOnReport } from '../utils/notifyAdmin';
 import {
-  Heart, MessageCircle, Repeat2, Share2,
+  Heart, MessageCircle, Repeat2, Share2, Gift,
   MoreHorizontal, Bookmark, BarChart2,
   Trash2, Flag, UserX, Volume2, VolumeX,
   Play, Quote, X, Edit3, Pin, PinOff,
@@ -714,6 +715,7 @@ function PostCard({
   const [commentsOpen,       setCommentsOpen]       = useState(false);
   const [shareOpen,          setShareOpen]          = useState(false);
   const [insightsOpen,       setInsightsOpen]       = useState(false);
+  const [giftOpen,           setGiftOpen]           = useState(false);
   const pressed = useRef(false);
 
   const uid      = currentUser?.id || user?.id;
@@ -852,6 +854,7 @@ function PostCard({
           onCountChange={(d) => setPost((p) => ({ ...p, comments_count: Math.max(0, (p.comments_count || 0) + d) }))}
           onClose={() => setCommentsOpen(false)} onNavigate={navigate} />
       )}
+      {giftOpen && <GiftSheet target={{ type: 'post', id: post.id, ownerName: author?.display_name }} onClose={() => setGiftOpen(false)} />}
       {shareOpen && <ShareSheet post={post} onClose={() => setShareOpen(false)} onDone={(t) => { setShareOpen(false); if (t) showToast(t); }} />}
       {insightsOpen && <InsightsSheet post={post} onClose={() => setInsightsOpen(false)} />}
       {(showReactionPicker || showRepostMenu) && (
@@ -1099,6 +1102,12 @@ function PostCard({
             </div>
 
             <div className="flex items-center -mr-2.5">
+              {!isOwner && (
+                <button onClick={(e) => { e.stopPropagation(); setGiftOpen(true); }} aria-label="Send a gift"
+                  className="bl-act flex items-center justify-center w-11 h-11 rounded-full active:scale-95 transition-all">
+                  <Gift size={20} strokeWidth={2.1} />
+                </button>
+              )}
               <button onClick={handleSave} aria-label={saved ? 'Remove from saved' : 'Save post'} aria-pressed={!!saved}
                 className="bl-act flex items-center justify-center w-11 h-11 rounded-full active:scale-95 transition-all"
                 style={saved ? { color: 'var(--bl-save)' } : undefined}>

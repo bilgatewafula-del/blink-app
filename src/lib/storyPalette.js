@@ -1,4 +1,5 @@
 // src/lib/storyPalette.js — backgrounds for text statuses (key is stored in the database)
+import { parseStoryBgKey } from './cosmeticsLib';
 export const STORY_BACKGROUNDS = [
   { key: 'sunset',   css: 'linear-gradient(160deg,#F97316 0%,#F97316 100%)' },
   { key: 'ember',    css: 'linear-gradient(160deg,#FF9A1F 0%,#FF4D2D 100%)' },
@@ -15,7 +16,7 @@ export const STORY_BACKGROUNDS = [
 ];
 
 const FALLBACK = STORY_BACKGROUNDS[0].css;
-export const bgCss = (key) => STORY_BACKGROUNDS.find((b) => b.key === key)?.css || FALLBACK;
+export const bgCss = (key) => parseStoryBgKey(key) || STORY_BACKGROUNDS.find((b) => b.key === key)?.css || FALLBACK;
 
 // Bigger text for short messages, smaller for long ones
 export const textSizeFor = (len) => (len <= 30 ? 38 : len <= 80 ? 30 : len <= 160 ? 24 : 19);

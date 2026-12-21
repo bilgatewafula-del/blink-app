@@ -1,4 +1,4 @@
-import { saveBusiness, saveCampaign, getSponsoredPlacements, adminDecide, BackendUnavailable, ApiError, unlockLead, createLead } from './commerceApi';
+import { saveBusiness, saveCampaign, getSponsoredPlacements, adminDecide, BackendUnavailable, ApiError, unlockLead, createLead, friendly, recordSponsoredEvent, startCommercePayment, probeRpc } from './commerceApi';
 
 const calls = [];
 let responses = {};
@@ -70,12 +70,11 @@ describe('backend availability', () => {
     mockRpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
     await expect(getSponsoredPlacements('feed')).resolves.toEqual([]);
   });
-  test('moderation falls back to a direct admin update only when the audited RPC is missing', async () => {
+  test('moderation uses only the audited RPC and never writes tables directly', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } });
-    responses['sponsored_campaigns.update'] = { data: { id: 'c1' }, error: null };
-    await adminDecide('campaign', 'c1', 'approve', 'ok', 'admin1');
-    const upd = calls.find((c) => c[1] === 'update')[2][0];
-    expect(upd).toMatchObject({ status: 'approved', reviewed_by: 'admin1' });
+    await expect(adminDecide('campaign', 'c1', 'approve', 'ok')).rejects.toBeInstanceOf(BackendUnavailable);
+    expect(calls.find((c) => c[1] === 'update')).toBeUndefined();
+    expect(mockRpc).toHaveBeenCalledWith('admin_moderate_commerce', { p_kind: 'campaign', p_id: 'c1', p_decision: 'approve', p_note: 'ok' });
   });
   test('real database errors are mapped to friendly messages', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'permission denied for function' } });
@@ -94,5 +93,54 @@ describe('enquiries', () => {
     await createLead({ businessId: 'b', userId: 'u', name: 'A', email: 'A@X.com', message: 'hello there', consent: true });
     const ins = calls.find((c) => c[1] === 'insert')[2][0];
     expect(ins).toMatchObject({ business_id: 'b', created_by: 'u', consent_to_contact: true, lead_email: 'a@x.com', source: 'directory' });
+  });
+});
+
+describe('error mapping', () => {
+  test('expired sessions and timeouts get clear messages', () => {
+    expect(friendly({ code: 'PGRST301', message: 'JWT expired' })).toMatch(/session has expired/i);
+    expect(friendly({ message: 'Network timeout — check your connection' })).toMatch(/timed out/i);
+    expect(friendly({ code: '42501', message: 'permission denied for function' })).toBe('You do not have permission to do that.');
+  });
+});
+
+describe('sponsored events', () => {
+  test('a transient failure is retried once with the SAME key', async () => {
+    jest.useFakeTimers('modern');
+    mockRpc.mockResolvedValueOnce({ data: null, error: { code: '08006', message: 'connection failure' } }).mockResolvedValueOnce({ data: true, error: null });
+    const p = recordSponsoredEvent('c1', 'click', 'clk:c1:abc');
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    jest.advanceTimersByTime(1600);
+    await p;
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    expect(mockRpc.mock.calls[0]).toEqual(mockRpc.mock.calls[1]);
+    jest.useRealTimers();
+  });
+  test('definitive rejections are not retried', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { code: '54000', message: 'too many requests' } });
+    await expect(recordSponsoredEvent('c1', 'impression', 'k')).resolves.toBeNull();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('payment start', () => {
+  test('request body carries the intent and method only, never an amount', async () => {
+    const mod = require('./safaricomClient');
+    const spy = jest.spyOn(mod, 'callFunction').mockResolvedValue({ success: true });
+    await startCommercePayment({ intentId: 'i1', method: 'stk_push', phone: '254712345678' });
+    expect(spy).toHaveBeenCalledWith('commerce-pay-start', { intent_id: 'i1', method: 'stk_push', phone: '254712345678' });
+    spy.mockRestore();
+  });
+});
+
+describe('contract probe', () => {
+  test('reads the real signature from the hint without executing anything', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'x', hint: 'Perhaps you meant to call the function public.commerce_send_creator_tip(p_amount, p_creator_id)' } });
+    await expect(probeRpc('commerce_send_creator_tip')).resolves.toMatchObject({ state: 'present', signature: 'p_amount, p_creator_id' });
+    expect(mockRpc).toHaveBeenCalledWith('commerce_send_creator_tip', { __contract_probe__: true });
+  });
+  test('reports a missing function', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.zzz', hint: null } });
+    await expect(probeRpc('zzz')).resolves.toMatchObject({ state: 'missing' });
   });
 });

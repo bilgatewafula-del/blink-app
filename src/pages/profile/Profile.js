@@ -8,6 +8,11 @@ import ImageViewer from '../../components/ImageViewer';
 import VerifiedBadge from '../../components/VerifiedBadge';
 import Avatar from '../../components/Avatar';
 import FollowButton from '../../components/FollowButton';
+import TipSheet from '../../components/commerce/TipSheet';
+import GiftSheet from '../../components/growth/GiftSheet';
+import { AvatarFrame, NameText, BadgeIcon } from '../../components/growth/Cosmetic';
+import { useCosmetic } from '../../hooks/useCosmetics';
+import { themeGradient } from '../../lib/cosmeticsLib';
 import { EmptyState, IconTile, RoleIcon, PlanIcon, Spinner } from '../../components/ui';
 import { getActivePlan, PLANS } from '../../utils/paymentUtils';
 import {
@@ -16,12 +21,7 @@ import {
 } from '../../lib/follows';
 import { compressImage, uploadImage, feedImageUrl, thumbUrl } from '../../lib/imageUtils';
 import { fetchMyPrivate } from '../../lib/privateProfile';
-import {
-  ArrowLeft, Settings, MoreHorizontal, MessageCircle, Coins, ChevronRight, X,
-  UserMinus, Grid, List, Camera, Link2, MapPin, CalendarDays, Share2, Flag, Ban,
-  Copy, Crown, BadgeCheck, Briefcase, Search, FileText, Repeat2, Image as ImageIcon,
-  AlertTriangle, UserX, Play, Users2, Pencil, Info,
-} from 'lucide-react';
+import { ArrowLeft, Settings, MoreHorizontal, MessageCircle, Gift, Coins, ChevronRight, X, UserMinus, Grid, List, Camera, Link2, MapPin, CalendarDays, Share2, Flag, Ban, Copy, Crown, BadgeCheck, Briefcase, Search, FileText, Repeat2, Image as ImageIcon, AlertTriangle, UserX, Play, Users2, Pencil, Info, Sparkles, Palette, Rocket, BarChart3 } from 'lucide-react';
 import { goBack } from '../../lib/nav';
 
 const POST_SELECT = `
@@ -212,6 +212,9 @@ export default function Profile() {
   const [reportOpen, setReportOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [messageBusy, setMessageBusy] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const cos = useCosmetic(profile?.id);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -613,8 +616,8 @@ export default function Profile() {
       )}
 
       {/* ── Deep Plum profile header ── */}
-      <div className="bg-[#28134F] rounded-b-[28px] pb-5">
-        <div className="sticky top-0 z-20 bg-[#28134F] px-4 py-3 flex items-center justify-between gap-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+      <div className="bg-[#28134F] rounded-b-[28px] pb-5" style={cos.profile_theme ? { background: themeGradient(cos.profile_theme) } : undefined}>
+        <div className="sticky top-0 z-20 px-4 py-3 flex items-center justify-between gap-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', background: cos.profile_theme ? cos.profile_theme.from : '#28134F' }}>
           <button onClick={() => goBack(navigate, '/')} aria-label="Back" className="w-9 h-9 rounded-xl hover:bg-white/10 text-white flex items-center justify-center flex-shrink-0"><ArrowLeft size={22} /></button>
           <div className="flex-1 min-w-0 text-center">
             <p className="text-white font-bold text-[15px] leading-none truncate">{profile.display_name}</p>
@@ -638,10 +641,12 @@ export default function Profile() {
 
         <div className={'px-4 flex flex-col items-center text-center ' + (extras.cover_url ? '-mt-12' : 'pt-2')}>
           <div className="relative flex-shrink-0">
-            <button onClick={() => profile.avatar_url && setImgViewer(true)} aria-label="View profile photo"
-              className="block rounded-full border-4 border-[#7C3AED] bg-white">
-              <Avatar url={profile.avatar_url} name={profile.display_name} size={28} />
-            </button>
+            <AvatarFrame tokens={cos.avatar_frame ? { ...cos.avatar_frame, width: cos.avatar_frame.width + 2 } : null}>
+              <button onClick={() => profile.avatar_url && setImgViewer(true)} aria-label="View profile photo"
+                className={'block rounded-full bg-white ' + (cos.avatar_frame ? 'border-2 border-white' : 'border-4 border-[#7C3AED]')}>
+                <Avatar url={profile.avatar_url} name={profile.display_name} size={28} />
+              </button>
+            </AvatarFrame>
             {profile.is_verified && (
               <div className="absolute -bottom-0.5 -right-0.5 bg-white rounded-full p-0.5"><VerifiedBadge size={22} /></div>
             )}
@@ -658,8 +663,9 @@ export default function Profile() {
 
           <div className="mt-3 w-full">
             <div className="flex items-center justify-center gap-1.5 flex-wrap">
-              <p className="text-white font-extrabold text-[24px] leading-tight">{profile.display_name}</p>
+              <p className="text-white font-extrabold text-[24px] leading-tight"><NameText tokens={cos.name_style}>{profile.display_name}</NameText></p>
               {profile.is_verified && <VerifiedBadge size={18} />}
+              <BadgeIcon tokens={cos.profile_badge} size={19} />
               <RoleIcon role={profile.role} />
               {profile.is_business && (
                 <span className="inline-flex items-center gap-1 bg-[#FDE68A] text-[#78350F] text-[10px] px-2 py-0.5 rounded-full font-bold">
@@ -718,6 +724,16 @@ export default function Profile() {
                   className="flex-1 py-2.5 rounded-xl font-bold text-sm text-white border border-white/40 hover:bg-white/10 active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 disabled:opacity-60">
                   {messageBusy ? <Spinner size={15} /> : <><MessageCircle size={15} /> Message</>}
                 </button>
+                <button onClick={() => setTipOpen(true)} aria-label="Send a tip" title="Send a tip"
+                  className="w-11 flex-shrink-0 py-2.5 rounded-xl text-white border border-white/40 hover:bg-white/10 active:scale-95 transition-all inline-flex items-center justify-center">
+                  <Gift size={16} />
+                </button>
+                <button onClick={() => setGiftOpen(true)} aria-label="Send a gift" title="Send a gift"
+                  className="w-11 flex-shrink-0 py-2.5 rounded-xl text-white border border-white/40 hover:bg-white/10 active:scale-95 transition-all inline-flex items-center justify-center">
+                  <Sparkles size={16} />
+                </button>
+                <TipSheet creator={tipOpen ? profile : null} onClose={() => setTipOpen(false)} />
+                <GiftSheet target={giftOpen ? { type: 'profile', id: profile.id, ownerName: profile.display_name } : null} onClose={() => setGiftOpen(false)} />
               </>
             )}
           </div>
@@ -740,6 +756,10 @@ export default function Profile() {
             { Icon: Coins,      label: 'Coins',    path: '/coins' },
             { Icon: BadgeCheck, label: 'Verify',   path: '/verification', active: profile.is_verified },
             { Icon: Briefcase,  label: 'Business', path: '/business-page', active: profile.is_business },
+            { Icon: Palette,    label: 'Shop',     path: '/shop' },
+            { Icon: Gift,       label: 'Gifts',    path: '/gifts' },
+            { Icon: Rocket,     label: 'Promote',  path: '/promote' },
+            { Icon: BarChart3,  label: 'Perks',    path: '/perks' },
           ];
           return (
             <div className="rounded-2xl border overflow-hidden bg-white" style={{ borderColor: (planInfo?.color || '#64748B') + '30', background: (planInfo?.color || '#64748B') + '08' }}>
@@ -764,9 +784,10 @@ export default function Profile() {
                 </div>
               </button>
               <div className="grid grid-cols-4 border-t border-[#E2E8F0]">
-                {actions.map(({ Icon, label, path, active }) => (
+                {actions.map(({ Icon, label, path, active }, i) => (
                   <button key={path} onClick={() => navigate(path)}
-                    className="relative flex flex-col items-center gap-1.5 py-3 hover:bg-[#F8FAFC] transition-colors border-r border-[#E2E8F0] last:border-r-0">
+                    style={{ borderRightWidth: i % 4 === 3 ? 0 : undefined, borderTopWidth: i >= 4 ? 1 : 0 }}
+                    className="relative flex flex-col items-center gap-1.5 py-3 hover:bg-[#F8FAFC] transition-colors border-r border-t border-[#E2E8F0]">
                     <Icon size={19} className={active ? 'text-[#6D28D9]' : 'text-[#64748B]'} />
                     <span className="text-[10px] font-semibold text-[#64748B]">{label}</span>
                     {active && <span className="absolute top-2 right-3 w-1.5 h-1.5 rounded-full bg-[#10B981]" />}

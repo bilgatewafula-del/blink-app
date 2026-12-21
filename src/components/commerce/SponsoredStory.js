@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { recordSponsoredEvent } from '../../lib/commerceApi';
+import { recordSponsoredEvent, newEventKey } from '../../lib/commerceApi';
 import { safeDestination } from '../../utils/commerceUtils';
 import { BusinessAvatar, Sheet, Button } from './ui';
 
@@ -28,7 +28,7 @@ function SponsoredStory({ campaign, viewerId }) {
   }, [campaign.id, viewerId]);
 
   const go = () => {
-    recordSponsoredEvent(campaign.id, 'click', `clk:${viewerId || 'anon'}:${campaign.id}:${Date.now().toString(36)}`);
+    recordSponsoredEvent(campaign.id, 'click', `clk:${campaign.id}:${newEventKey()}`);
     setOpen(false);
     if (!dest) { if (campaign.business_slug) navigate(`/directory/${campaign.business_slug}`); return; }
     if (dest.type === 'internal') navigate(dest.url); else window.open(dest.url, '_blank', 'noopener,noreferrer');

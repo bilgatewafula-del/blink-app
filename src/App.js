@@ -31,6 +31,25 @@ const PostDetail         = lazy(() => import('./pages/feed/PostDetail'));
 const CreatePost         = lazy(() => import('./pages/feed/CreatePost'));
 const AdminPanel         = lazy(() => import('./pages/admin/AdminPanel'));
 const PaymentsAdminPanel = lazy(() => import('./pages/admin/PaymentsAdminPanel'));
+const CommerceHub        = lazy(() => import('./pages/commerce/CommerceHub'));
+const ModuleBrowse       = lazy(() => import('./pages/commerce/ModuleBrowse'));
+const ModuleDetail       = lazy(() => import('./pages/commerce/ModuleDetail'));
+const ModuleEditor       = lazy(() => import('./pages/commerce/ModuleEditor'));
+const DigitalLibrary     = lazy(() => import('./pages/commerce/DigitalLibrary'));
+const CommerceTips       = lazy(() => import('./pages/commerce/Tips'));
+const BusinessTools      = lazy(() => import('./pages/commerce/BusinessTools'));
+const Shop               = lazy(() => import('./pages/growth/Shop'));
+const GiftWallet         = lazy(() => import('./pages/growth/GiftWallet'));
+const PromoteCenter      = lazy(() => import('./pages/growth/PromoteCenter'));
+const Challenges         = lazy(() => import('./pages/growth/Challenges'));
+const ChallengeDetail    = lazy(() => import('./pages/growth/ChallengeDetail'));
+const BrandChallenges    = lazy(() => import('./pages/growth/BrandChallenges'));
+const ChallengeEditor    = lazy(() => import('./pages/growth/ChallengeEditor'));
+const Perks              = lazy(() => import('./pages/growth/Perks'));
+const Analytics          = lazy(() => import('./pages/growth/Analytics'));
+const SchedulePosts      = lazy(() => import('./pages/growth/SchedulePosts'));
+const Bundles            = lazy(() => import('./pages/growth/Bundles'));
+const Fees               = lazy(() => import('./pages/growth/Fees'));
 const PaymentHistoryPage = lazy(() => import('./pages/monetisation/PaymentHistoryPage'));
 const BusinessDashboard     = lazy(() => import('./pages/business/BusinessDashboard'));
 const BusinessProfileEditor = lazy(() => import('./pages/business/BusinessProfileEditor'));
@@ -272,6 +291,27 @@ function AppShell() {
           <Route path="/business/brand/:id"        element={<ProtectedRoute><BrandCampaignEditor /></ProtectedRoute>} />
           <Route path="/affiliate"                 element={<ProtectedRoute><AffiliateHub /></ProtectedRoute>} />
           <Route path="/business/affiliate"        element={<ProtectedRoute><AffiliatePrograms /></ProtectedRoute>} />
+          <Route path="/shop"                     element={<ProtectedRoute><Shop /></ProtectedRoute>} />
+          <Route path="/gifts"                    element={<ProtectedRoute><GiftWallet /></ProtectedRoute>} />
+          <Route path="/promote"                  element={<ProtectedRoute><PromoteCenter /></ProtectedRoute>} />
+          <Route path="/challenges"               element={<ProtectedRoute><Challenges /></ProtectedRoute>} />
+          <Route path="/challenges/:id"           element={<ProtectedRoute><ChallengeDetail /></ProtectedRoute>} />
+          <Route path="/business/challenges"      element={<ProtectedRoute><BrandChallenges /></ProtectedRoute>} />
+          <Route path="/business/challenges/new"  element={<ProtectedRoute><ChallengeEditor /></ProtectedRoute>} />
+          <Route path="/business/challenges/:id/edit" element={<ProtectedRoute><ChallengeEditor /></ProtectedRoute>} />
+          <Route path="/business/bundles"         element={<ProtectedRoute><Bundles /></ProtectedRoute>} />
+          <Route path="/perks"                    element={<ProtectedRoute><Perks /></ProtectedRoute>} />
+          <Route path="/analytics"                element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+          <Route path="/schedule"                 element={<ProtectedRoute><SchedulePosts /></ProtectedRoute>} />
+          <Route path="/commerce/fees"            element={<ProtectedRoute><Fees /></ProtectedRoute>} />
+          <Route path="/commerce"                 element={<ProtectedRoute><CommerceHub /></ProtectedRoute>} />
+          <Route path="/commerce/library"         element={<ProtectedRoute><DigitalLibrary /></ProtectedRoute>} />
+          <Route path="/commerce/tips"            element={<ProtectedRoute><CommerceTips /></ProtectedRoute>} />
+          <Route path="/commerce/business-tools"   element={<ProtectedRoute><BusinessTools /></ProtectedRoute>} />
+          <Route path="/commerce/:module"           element={<ProtectedRoute><ModuleBrowse /></ProtectedRoute>} />
+          <Route path="/commerce/:module/new"       element={<ProtectedRoute><ModuleEditor /></ProtectedRoute>} />
+          <Route path="/commerce/:module/:id"       element={<ProtectedRoute><ModuleDetail /></ProtectedRoute>} />
+          <Route path="/commerce/:module/:id/edit"  element={<ProtectedRoute><ModuleEditor /></ProtectedRoute>} />
           <Route path="/subscription"  element={<ProtectedRoute><SubscriptionPage /></ProtectedRoute>} />
           <Route path="/coins"         element={<ProtectedRoute><CoinsPage /></ProtectedRoute>} />
           <Route path="/verification"  element={<ProtectedRoute><VerificationPage /></ProtectedRoute>} />

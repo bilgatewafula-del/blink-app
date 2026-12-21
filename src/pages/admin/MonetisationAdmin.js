@@ -13,6 +13,8 @@ import {
   adminReviewSettlement, adminResolveDispute, adminRevenueSummary, MODERATION_KINDS,
 } from '../../lib/commerceApi';
 import { adminReviewConversion } from '../../lib/marketApi';
+import ContractCheck from './ContractCheck';
+import GrowthAdmin from './GrowthAdmin';
 import { SETTING_DEFS, settingValue, formatMoney, formatDate, PLACEMENTS } from '../../utils/commerceUtils';
 import { Page, PageHeader, Card, SectionTitle, Tabs, StatCard, StatusBadge, Notice, Button, EmptyState, SkeletonRows, Sheet, Field, TextInput, TextArea, BusinessAvatar } from '../../components/commerce/ui';
 
@@ -63,12 +65,14 @@ function Moderation({ adminId, onChanged }) {
     setBusy(true); setError('');
     try {
       if (kind === 'business') {
-        if (decision === 'approve') await adminSetBusinessState(item.id, { moderation_status: 'approved' }, adminId);
-        if (decision === 'verify')  await adminSetBusinessState(item.id, { moderation_status: 'approved', verification_status: 'verified' }, adminId);
-        if (decision === 'reject')  await adminSetBusinessState(item.id, { moderation_status: 'rejected', is_published: false }, adminId);
+        // approve / reject go through the audited RPC (kind `business` is supported); verification and suspension
+        // have no RPC in the contract, so they remain admin-only direct updates enforced by RLS.
+        if (decision === 'approve') await adminDecide('business', item.id, 'approve', note.trim());
+        if (decision === 'verify')  { await adminDecide('business', item.id, 'approve', note.trim()); await adminSetBusinessState(item.id, { verification_status: 'verified' }, adminId); }
+        if (decision === 'reject')  { await adminDecide('business', item.id, 'reject', note.trim()); await adminSetBusinessState(item.id, { is_published: false }, adminId); }
         if (decision === 'suspend') await adminSetBusinessState(item.id, { moderation_status: 'suspended', is_published: false }, adminId);
       } else {
-        await adminDecide(kind, item.id, decision, note.trim(), adminId);
+        await adminDecide(kind, item.id, decision, note.trim());
       }
       setSheet(null); setNote(''); await load(); onChanged?.();
     } catch (e) { setError(e.message); }
@@ -286,12 +290,14 @@ export default function MonetisationAdmin() {
         action={<button onClick={loadCounts} aria-label="Refresh" className="text-[#CBD5E1] hover:text-white p-1"><RefreshCw size={18} strokeWidth={1.75} /></button>} />
       <div className="px-4 pt-4 max-w-[720px] mx-auto">
         <Tabs value={tab} onChange={setTab} badge={{ moderation: total }}
-          tabs={[['overview', 'Overview'], ['moderation', 'Reviews'], ['settings', 'Settings'], ['finance', 'Finance']]} />
+          tabs={[['overview', 'Overview'], ['moderation', 'Reviews'], ['settings', 'Settings'], ['finance', 'Finance'], ['growth', 'Growth'], ['backend', 'Backend']]} />
         <div className="mt-4">
           {tab === 'overview' && <Overview counts={counts} onGo={setTab} />}
           {tab === 'moderation' && <Moderation adminId={user.id} onChanged={loadCounts} />}
           {tab === 'settings' && <SettingsTab adminId={user.id} />}
           {tab === 'finance' && <Finance />}
+          {tab === 'growth' && <GrowthAdmin />}
+          {tab === 'backend' && <ContractCheck />}
         </div>
         <p className="text-center text-[#94A3B8] text-[11px] mt-8 flex items-center justify-center gap-1.5"><ShieldCheck size={12} strokeWidth={1.75} /> Admin actions are validated by the database</p>
       </div>

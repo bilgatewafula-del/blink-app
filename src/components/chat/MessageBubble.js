@@ -72,7 +72,7 @@ function ViewOnceChip({ m, isMine, onOpen }) {
 }
 
 function MessageBubble({
-  m, isMine, isFirst, isLast, parent, parentName, otherUser, isStarred, reactions, term,
+  m, isMine, isFirst, isLast, parent, parentName, otherUser, isStarred, reactions, term, bubble,
   pop, flash, onLongPress, onDoubleTap, onReply, onJump, onImage, onRetry, onViewOnce,
 }) {
   const wrap = useRef(null);
@@ -155,6 +155,7 @@ function MessageBubble({
             ...(isMine
               ? { background: 'linear-gradient(135deg,#0284C7 0%,#2563EB 55%,#4F46E5 100%)', boxShadow: '0 2px 6px rgba(37,99,235,0.28)' }
               : { boxShadow: '0 1px 3px rgba(15,23,42,0.07)' }),
+            ...(bubble && !deleted ? bubble : null),
           }}
           onClick={m._failed ? () => onRetry(m) : undefined}
         >

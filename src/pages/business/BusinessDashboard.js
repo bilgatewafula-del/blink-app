@@ -2,7 +2,7 @@
 // Central Business Hub: profile status, key figures, and entry points to each business module.
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Megaphone, Users, Store, ChevronRight, ExternalLink, Eye, EyeOff, BadgeCheck, TrendingUp, Plus, ShoppingBag, CalendarDays, Handshake, Percent, Wallet, Receipt } from 'lucide-react';
+import { Building2, Megaphone, Users, Store, ChevronRight, ExternalLink, Eye, EyeOff, BadgeCheck, TrendingUp, Plus, ShoppingBag, CalendarDays, Handshake, Percent, Wallet, Receipt, LayoutGrid } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { goBack } from '../../lib/nav';
 import { getMyBusinesses, listMyCampaigns, getLeadsForBusinesses, setBusinessPublished } from '../../lib/commerceApi';
@@ -48,6 +48,7 @@ export default function BusinessDashboard() {
       { Icon: Megaphone, title: 'Sponsored campaigns', text: 'Promote your business in the feed and discovery.', path: '/business/campaigns', meta: live ? `${live} live` : inReview ? `${inReview} in review` : null },
       { Icon: Handshake, title: 'Creator campaigns', text: 'Brief B-Link creators and approve their work.', path: '/business/brand' },
       { Icon: Percent,   title: 'Affiliate programmes', text: 'Reward people who bring you customers.', path: '/business/affiliate' },
+      { Icon: LayoutGrid, title: 'Commerce hub', text: 'Digital products, workshops, jobs, tools and more.', path: '/commerce' },
     ]],
     ['Sell', [
       { Icon: ShoppingBag,  title: 'Services', text: 'List services and manage orders.', path: '/business/services' },

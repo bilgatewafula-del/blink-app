@@ -223,6 +223,9 @@ export const SETTING_DEFS = [
   { key: 'ads.cpc_kes',                   label: 'Sponsored cost per click',        unit: 'KES', def: 8,   min: 1, max: 100000, group: 'Sponsored advertising' },
   { key: 'ads.min_budget_kes',            label: 'Minimum campaign budget',         unit: 'KES', def: 500, min: 100, max: 10000000, group: 'Sponsored advertising' },
   { key: 'leads.price_kes',               label: 'Price to unlock a paid lead',     unit: 'KES', def: 50,  min: 1, max: 100000, group: 'Directory' },
+  { key: 'gifts.platform_pct',            label: 'Platform share of gifts',         unit: '%',   def: 30,  min: 0, max: 80, group: 'Gifts' },
+  { key: 'gifts.coin_value_kes',          label: 'Creator value of one coin',       unit: 'KES', def: 0.3, min: 0.01, max: 100, group: 'Gifts' },
+  { key: 'gifts.min_withdrawal_kes',      label: 'Minimum gift withdrawal',         unit: 'KES', def: 500, min: 50, max: 100000, group: 'Gifts' },
   { key: 'limits.enquiries_per_day',      label: 'Enquiries per user per day',      unit: '',    def: 10,  min: 1, max: 1000, group: 'Abuse protection' },
 ];
 

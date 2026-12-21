@@ -112,7 +112,7 @@ export default function CreatePost() {
   const audienceMenuRef  = useRef();
   const hashtagMenuRef   = useRef();
 
-  const [caption,       setCaption]       = useState('');
+  const [caption,       setCaption]       = useState(() => (searchParams.get('prefill') || '').slice(0, 200));
   const [location,      setLocation]      = useState('');
   const [showLocation,  setShowLocation]  = useState(false);
   const [audience,      setAudience]      = useState('public');

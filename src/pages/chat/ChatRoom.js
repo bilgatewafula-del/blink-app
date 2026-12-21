@@ -16,6 +16,8 @@ import Avatar from '../../components/Avatar';
 import ImageViewer from '../../components/ImageViewer';
 import VerifiedBadge from '../../components/VerifiedBadge';
 import MessageBubble from '../../components/chat/MessageBubble';
+import { useCosmetics } from '../../hooks/useCosmetics';
+import { bubbleStyle } from '../../lib/cosmeticsLib';
 import { Spinner } from '../../components/ui';
 import useViewport from '../../lib/useViewport';
 
@@ -111,6 +113,11 @@ export default function ChatRoom() {
   const [messages, setMessages] = useState([]);
   const [parents, setParents] = useState({});
   const [otherUser, setOtherUser] = useState(null);
+  const cosmetics = useCosmetics([user?.id, otherUser?.id]);
+  const myBubbleTok = cosmetics[user?.id]?.chat_bubble;
+  const theirBubbleTok = cosmetics[otherUser?.id]?.chat_bubble;
+  const myBubble = useMemo(() => (myBubbleTok ? bubbleStyle(myBubbleTok) : undefined), [myBubbleTok]);
+  const theirBubble = useMemo(() => (theirBubbleTok ? bubbleStyle(theirBubbleTok) : undefined), [theirBubbleTok]);
   const [initLoading, setInitLoading] = useState(true);
   const [initError, setInitError] = useState('');
   const [hasOlder, setHasOlder] = useState(false);
@@ -916,6 +923,7 @@ export default function ChatRoom() {
                 key={m.id}
                 m={m}
                 isMine={m.sender_id === user.id}
+                bubble={m.sender_id === user.id ? myBubble : theirBubble}
                 isFirst={idx === 0 || g.items[idx - 1].sender_id !== m.sender_id}
                 isLast={idx === g.items.length - 1 || g.items[idx + 1].sender_id !== m.sender_id}
                 parent={m.parent_message_id ? (messages.find((x) => x.id === m.parent_message_id) || parents[m.parent_message_id]) : null}

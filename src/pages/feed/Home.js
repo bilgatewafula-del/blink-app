@@ -9,6 +9,7 @@ import StoryRail from '../../components/stories/StoryRail';
 import CreatePostCard from '../../components/CreatePostCard';
 import SponsoredCard from '../../components/commerce/SponsoredCard';
 import { getSponsoredPlacements } from '../../lib/commerceApi';
+import { useEntitlements } from '../../hooks/useEntitlements';
 
 const POSTS_PER_PAGE = 15;
 const LOAD_TIMEOUT_MS = 12000;
@@ -84,6 +85,8 @@ export default function Home() {
   const skipFirstLoad = useRef(!!restored.current);
   const [activeTab,      setActiveTab]      = useState(restored.current ? restored.current.tab : 'foryou');
   const [posts,          setPosts]          = useState(restored.current ? restored.current.posts : []);
+  const entitlements = useEntitlements();
+  const adFree = !!entitlements?.ads_free;
   const [sponsored,      setSponsored]      = useState([]);   // clearly labelled ads; empty until the server returns eligible campaigns
   const [loading,        setLoading]        = useState(!restored.current);
   const [loadingMore,    setLoadingMore]    = useState(false);
@@ -116,9 +119,10 @@ export default function Home() {
   useEffect(() => { loadingRef.current = loading; }, [loading]);
   useEffect(() => {
     let off = false;
+    if (adFree) { setSponsored([]); return () => { off = true; }; }
     getSponsoredPlacements('feed', 3).then((rows) => { if (!off) setSponsored(rows); });
     return () => { off = true; };
-  }, []);
+  }, [adFree]);
   useEffect(() => { isOfflineRef.current = isOffline; }, [isOffline]);
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
 

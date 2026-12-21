@@ -9,7 +9,7 @@ import {
   X, Home, Compass, Bell, MessageCircle, User,
   Settings, HelpCircle, Info, Bookmark, Zap,
   Shield, DollarSign, CheckCircle, Building2,
-  Coins, Star, LogOut, ChevronRight, Bot, Store, Landmark, Briefcase, ShoppingBag, CalendarDays, Handshake, Percent,
+  Coins, Star, LogOut, ChevronRight, Bot, Store, Landmark, Briefcase, ShoppingBag, CalendarDays, Handshake, Percent, LayoutGrid, Palette, Trophy,
 } from 'lucide-react';
 
 export default function Drawer({ isOpen, onClose }) {
@@ -102,6 +102,9 @@ export default function Drawer({ isOpen, onClose }) {
     { icon: Building2,    label: 'Business Page',   path: '/business-page',
       badge: profile?.is_business ? 'Active' : null                         },
     { icon: Briefcase,    label: 'Business Hub',    path: '/business'      },
+    { icon: LayoutGrid,   label: 'Commerce',        path: '/commerce'      },
+    { icon: Palette,      label: 'Shop',            path: '/shop'          },
+    { icon: Trophy,       label: 'Challenges',      path: '/challenges'    },
     { icon: Store,        label: 'Business Directory', path: '/directory'  },
     { icon: ShoppingBag,  label: 'Services',        path: '/services'      },
     { icon: CalendarDays, label: 'Events & Tickets', path: '/events'       },
