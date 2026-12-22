@@ -519,65 +519,34 @@ export default function Notifications() {
         />
       )}
 
-      {failed && <p role="alert" className="bg-[#FEF2F2] text-[#B91C1C] text-[13px] font-semibold px-4 py-2">{failed} <button onClick={() => fetchNotifications()} className="underline ml-1">Retry</button></p>}
-      {hasMore && !failed && <button onClick={loadOlder} className="fixed bottom-20 left-1/2 -translate-x-1/2 z-20 bg-[#11152E] text-white text-[12px] font-bold rounded-full px-4 py-2 shadow-lg">Load older</button>}
-
       {/* ── TOP BAR ── */}
-      <div className="sticky top-0 z-20 bg-[#11152E]">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <Bell size={22} className="text-white" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 bg-[#E11D48] rounded-full text-[9px] text-white flex items-center justify-center font-bold px-0.5">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              )}
-            </div>
-            <h1 className="text-white font-extrabold text-[24px] leading-none">Notifications</h1>
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#E2E8F0]">
+        <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
+          <div className="min-w-0">
+            <h1 className="text-[#111827] font-extrabold text-[24px] leading-tight">Notifications</h1>
+            <p className="text-[12px] text-[#64748B]">{unreadCount > 0 ? unreadCount + ' unread' : 'You are all caught up'}</p>
           </div>
-
           <div className="flex items-center gap-2">
-            {/* Admin broadcast button */}
             {isAdmin && (
-              <button
-                onClick={() => setShowBroadcast(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all"
-                style={{ background: 'rgba(255,215,0,0.15)', color: '#FFD700', border: '1px solid rgba(255,215,0,0.3)' }}
-              >
-                <Megaphone size={13} /> Broadcast
-              </button>
+              <button onClick={() => setShowBroadcast(true)} aria-label="Send announcement" className="w-10 h-10 rounded-full bg-[#F1F5F9] text-[#5B21B6] flex items-center justify-center"><Megaphone size={18} /></button>
             )}
             {unreadCount > 0 && (
-              <button
-                onClick={handleMarkAllRead}
-                className="flex items-center gap-1 text-[#C4B5FD] text-xs font-semibold"
-              >
-                <CheckCheck size={14} /> All read
-              </button>
+              <button onClick={handleMarkAllRead} className="h-10 px-3 rounded-full bg-[#EDE9FE] text-[#5B21B6] text-[12px] font-bold flex items-center gap-1.5"><CheckCheck size={15} /> Mark all read</button>
             )}
           </div>
         </div>
-
-        {/* Tabs */}
-        <div className="flex overflow-x-auto scrollbar-none px-4 pb-0 gap-0">
-          {TABS.map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={'flex-shrink-0 px-3 py-2.5 text-[13px] font-semibold relative transition-all ' +
-                (activeTab === tab.key ? 'text-white' : 'text-[#94A3B8] hover:text-white')}
-            >
+        <nav className="flex gap-2 overflow-x-auto scrollbar-none px-4 pb-3" aria-label="Notification categories">
+          {TABS.map((tab) => (
+            <button key={tab.key} onClick={() => setActiveTab(tab.key)} aria-pressed={activeTab === tab.key}
+              className={'shrink-0 h-9 px-4 rounded-full text-[13px] font-bold transition-colors ' + (activeTab === tab.key ? 'bg-[#11152E] text-white' : 'bg-[#F1F5F9] text-[#475569]')}>
               {tab.label}
-              {activeTab === tab.key && (
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 h-[3px] bg-[#7C3AED] rounded-full" style={{ width:'70%' }} />
-              )}
             </button>
           ))}
-        </div>
-      </div>
+        </nav>
+      </header>
 
-      <div className="px-4 pt-4 space-y-3">
+      <div className="max-w-xl mx-auto px-3 pt-3 space-y-3">
+        {failed && <p role="alert" className="rounded-xl bg-[#FEF2F2] text-[#B91C1C] text-[13px] font-semibold px-4 py-3">{failed} <button onClick={() => fetchNotifications()} className="underline ml-1">Retry</button></p>}
 
         <PushPrompt />
 
@@ -663,16 +632,16 @@ export default function Notifications() {
 
         {/* ── NOTIFICATIONS LIST ── */}
         {loading ? (
-          <div className="flex justify-center py-16">
-            <div className="w-7 h-7 border-2 border-[#7C3AED] border-t-transparent rounded-full animate-spin" />
+          <div className="bg-white rounded-2xl divide-y divide-[#F1F5F9] animate-pulse" aria-label="Loading notifications">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex gap-3 p-4"><div className="w-11 h-11 rounded-full bg-[#E2E8F0]" /><div className="flex-1 space-y-2 py-1"><div className="h-3 w-3/4 rounded bg-[#E2E8F0]" /><div className="h-3 w-1/3 rounded bg-[#F1F5F9]" /></div></div>
+            ))}
           </div>
         ) : notifs.length === 0 && announcements.length === 0 ? (
           <div className="text-center py-20 px-6">
-            <p className="text-6xl mb-3">🔔</p>
-            <p className="text-[#111827] font-bold text-lg">No notifications yet</p>
-            <p className="text-[#64748B] text-sm mt-1">
-              When people interact with you, you'll see it here.
-            </p>
+            <span className="mx-auto mb-4 w-16 h-16 rounded-full bg-[#EDE9FE] flex items-center justify-center"><Bell size={28} className="text-[#7C3AED]" /></span>
+            <p className="text-[#111827] font-bold text-lg">Nothing here yet</p>
+            <p className="text-[#64748B] text-sm mt-1">New activity in this category will show up here.</p>
           </div>
         ) : (
           Object.entries(grouped).map(([dateLabel, items]) => {
@@ -682,7 +651,7 @@ export default function Notifications() {
                 <p className="text-[#64748B] text-xs font-bold uppercase tracking-wider mb-2 mt-2">
                   {dateLabel}
                 </p>
-                <div className="space-y-1">
+                <div className="bg-white rounded-2xl overflow-hidden border border-[#E2E8F0] divide-y divide-[#F1F5F9]">
                   {items.map(n => {
                     const cfg     = TYPE_CONFIG[n.type] || TYPE_CONFIG.system;
                     const actors  = n.actor_avatars?.length ? n.actor_avatars : [n.from_user?.avatar_url];
@@ -697,8 +666,8 @@ export default function Notifications() {
                         onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleTapNotif(n); }}
                         key={n.id}
                         onClick={() => handleTapNotif(n)}
-                        className={'cursor-pointer w-full flex items-start gap-3 px-3 py-3 rounded-2xl transition-all hover:bg-[#F8FAFC] text-left ' +
-                          (!n.is_read ? 'bg-[#7C3AED]/[0.06] border border-[#7C3AED]/[0.12]' : '')}
+                        className={'cursor-pointer w-full flex items-start gap-3 px-3 py-3.5 transition-colors active:bg-[#F1F5F9] text-left ' +
+                          (!n.is_read ? 'bg-[#F5F3FF]' : '')}
                       >
                         {/* Avatar / Icon area */}
                         <div className="relative flex-shrink-0">
@@ -713,7 +682,7 @@ export default function Notifications() {
                             <div className="relative">
                               {/* Primary avatar */}
                               {actors[0]
-                                ? <img src={actors[0]} alt="" className="w-11 h-11 rounded-full object-cover" />
+                                ? <img src={actors[0]} alt="" loading="lazy" decoding="async" className="w-11 h-11 rounded-full object-cover" />
                                 : <div className="w-11 h-11 rounded-full bg-[#7C3AED] flex items-center justify-center text-white font-bold">
                                     {names[0]?.[0]?.toUpperCase() || '?'}
                                   </div>
@@ -799,6 +768,7 @@ export default function Notifications() {
             );
           })
         )}
+        {!loading && hasMore && !failed && <button onClick={loadOlder} className="w-full h-11 rounded-full bg-white border border-[#E2E8F0] text-[13px] font-bold text-[#5B21B6]">Show older notifications</button>}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { syncPushSubscription } from '../lib/push';
+import { initNativePush } from '../lib/nativePush';
 
 // Invisible. Opens the right screen when a notification is tapped while the app is open,
 // keeps this device's push registration fresh, and clears the home-screen badge.
@@ -12,6 +13,7 @@ export default function PushBridge() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return undefined;
     const sync = () => { if (user?.id) syncPushSubscription(user.id).catch(() => {}); };
+    if (user?.id) initNativePush().catch((e) => console.warn('Native push:', e.message));
     const onMessage = (e) => {
       const d = e.data;
       if (!d) return;

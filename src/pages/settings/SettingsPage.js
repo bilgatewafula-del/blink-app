@@ -44,7 +44,7 @@ function Toggle({ value, onChange }) {
   return (
     <button type="button" role="switch" aria-checked={!!value} onClick={(e) => { e.stopPropagation(); onChange(!value); }}
       className={'relative w-12 h-7 rounded-full transition-colors duration-200 flex-shrink-0 ' + (value ? 'bg-[#7C3AED]' : 'bg-[#E2E8F0]')}>
-      <span className={'absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ' + (value ? 'translate-x-6' : 'translate-x-1')} />
+      <span className={'absolute left-0 top-1 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ' + (value ? 'translate-x-6' : 'translate-x-1')} />
     </button>
   );
 }
@@ -503,19 +503,6 @@ export default function SettingsPage() {
       <Section title="Notifications">
         {[
           ...NOTIF.map((n) => <Row key={n.key} icon={n.Icon} label={n.label} toggle={{ value: get(n.key, true), onChange: (v) => save(n.key, v) }} />),
-          <Row key="quiet" icon={Moon} label="Quiet hours" toggle={{ value: get('quiet_hours', false), onChange: (v) => { if (v) save('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone); save('quiet_hours', v); } }} />,
-          get('quiet_hours', false) && (
-            <div key="quiet-times" className="px-4 py-3">
-              <div className="flex gap-3">
-                {[['quiet_start', 'From', '22:00'], ['quiet_end', 'To', '07:00']].map(([k, l, d]) => (
-                  <label key={k} className="flex-1 text-[12px] font-bold text-[#64748B]">{l}
-                    <input type="time" value={String(get(k, d)).slice(0, 5)} onChange={(e) => e.target.value && save(k, e.target.value)} className="block w-full mt-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-[14px] text-[#111827]" />
-                  </label>
-                ))}
-              </div>
-              <p className="mt-2 text-[12px] text-[#64748B]">Time zone: {get('timezone', 'not set')}</p>
-            </div>
-          ),
           (push.supported && push.configured) && (
             <Row key="push" icon={Smartphone} label="Push notifications on this phone"
               sub={push.needsInstall ? 'Add B-Link to your Home Screen first'
@@ -532,7 +519,7 @@ export default function SettingsPage() {
                 },
               }} />
           ),
-          (push.supported && push.configured && push.enabled) && (
+          (['blink', 'admin'].includes(profile?.role) && push.supported && push.configured && push.enabled) && (
             <Row key="pushtest" icon={Bell} label="Send a test notification" sub="Check that alerts show up on this phone"
               onPress={() => sendLocalTest().then(() => say('Test sent')).catch(() => say("Couldn't show a test notification."))} />
           ),

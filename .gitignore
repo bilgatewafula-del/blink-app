@@ -1,3 +1,5 @@
 node_modules
 .env
 build
+
+android/app/google-services.json

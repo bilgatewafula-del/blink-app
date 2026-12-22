@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { markActive, isIdleTooLong, setAuthNotice, rememberAccount } from '../lib/authSecurity';
 import { fetchMyPrivate, clearPrivateCache } from '../lib/privateProfile';
 import { detachPushDevice } from '../lib/push';
+import { detachNativePush } from '../lib/nativePush';
 
 const AuthContext = createContext(null);
 
@@ -234,6 +235,7 @@ export function AuthProvider({ children }) {
   }, [user, fetchProfile]);
 
   const signOut = useCallback(async () => {
+    await detachNativePush().catch(() => {});
     await detachPushDevice();   // while still signed in: this phone stops getting this person's alerts
     _profileCache = null; clearPrivateCache();
     if (mountedRef.current) { setProfile(null); setUser(null); setProfileChecked(false); setRecovery(false); }
