@@ -9,6 +9,13 @@
 // can't be produced, you can retry or publish the original.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Layers } from 'lucide-react';
+import Recorder from './Recorder';
+import { Timeline, TransitionPicker, MusicPanel } from './timeline';
+import { ClipsPanel, AdjustPanel, spliceParts, adjustParts, adjustCss, clipLength, NO_ADJUST, MAX_CLIPS } from './editTools';
+import { Gauge } from 'lucide-react';
+import VoiceOver from './VoiceOver';
+import { saveDraft, loadDraft, clearDraft } from './studioDraft';
 import {
   X, Scissors, Sparkles, Type, Volume2, VolumeX, Crop, Image as ImageIcon, Camera, Images, UploadCloud, Clock, Film, SlidersHorizontal,
   Check, Play, Pause, Trash2, Plus, Globe, Users, Lock, Columns2, Combine, ChevronLeft, Captions, Minus, BarChart3,
@@ -20,7 +27,7 @@ import MentionTextarea from '../../components/MentionTextarea';
 import { Spinner } from '../../components/ui';
 import { goBack } from '../../lib/nav';
 
-const ACCENT = '#E11D48';
+const ACCENT = '#2563EB';
 const MAX_LEN = 180;           // seconds
 const MIN_LEN = 1;
 const MAX_MB = 100;
@@ -59,6 +66,9 @@ const TOOLS = [
   { key: 'frame', icon: Crop, label: 'Frame' },
   { key: 'caption', icon: Captions, label: 'Captions' },
   { key: 'cover', icon: ImageIcon, label: 'Cover' },
+  { key: 'speed', icon: Gauge, label: 'Speed' },
+  { key: 'clips', icon: Layers, label: 'Clips' },
+  { key: 'adjust', icon: SlidersHorizontal, label: 'Adjust' },
 ];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -80,23 +90,39 @@ const frameBox = (frame, meta) => {
 function buildEditUrl(url, e) {
   if (!url.includes('/video/upload/')) return url;
   const parts = [];
+  const o = e.output || {};
   if (e.trim.start > 0.05 || e.trim.end < e.meta.duration - 0.05) parts.push('so_' + e.trim.start.toFixed(2) + ',eo_' + e.trim.end.toFixed(2));
+  if (e.clips.length) {
+    parts.push('c_fill,w_720,h_1280');
+    parts.push(...spliceParts(e.clips, e.transition));
+  }
+  parts.push(...adjustParts(e.adjust));
+  if (o.reverse) parts.push('e_reverse');
   filterOf(e.filter).cld.forEach((c) => parts.push(c));
+  if (e.speed !== 1) parts.push('e_accelerate:' + Math.round((e.speed - 1) * 100));
   if (e.volume === 0) parts.push('e_volume:mute');
   else if (e.volume !== 100) parts.push('e_volume:' + (e.volume - 100));
   if (e.frame === 'fill') parts.push('c_fill,w_720,h_1280');
   else if (e.frame === 'fit') parts.push('b_blurred:400:15,c_pad,w_720,h_1280');
   else if (e.frame === 'square') parts.push('c_fill,w_720,h_720');
   else parts.push('c_limit,w_720,h_1280');
-  const H = frameBox(e.frame, e.meta).h;
+  const fit = (w, h) => Math.min(w / (e.meta.w || 720), h / (e.meta.h || 1280), 1);
+  const scale = o.res !== 1080 ? 1 : e.frame === 'orig' ? fit(1080, 1920) / fit(720, 1280) : 1.5;
+  const H = frameBox(e.frame, e.meta).h * scale;
+  if (e.voiceId) parts.push('l_audio:' + e.voiceId.replace(/\//g, ':'), 'fl_layer_apply');
+  if (e.music) parts.push('l_audio:' + e.music.id.replace(/\//g, ':'), 'e_volume:' + e.music.volume, 'fl_layer_apply');
   e.texts.filter((t) => t.text.trim()).forEach((t) => {
     const size = Math.max(14, Math.round(t.size * H));
     const bg = t.bg ? ',b_rgb:000000A6' : '';
     parts.push('l_text:Arial_' + size + '_bold:' + encodeLayerText(t.text.trim()) + ',co_rgb:' + t.color.slice(1) + bg);
     const dx = t.x - 0.5, dy = t.y - 0.5;
-    parts.push('fl_layer_apply,g_center' + (Math.abs(dx) > 0.001 ? ',x_' + dx.toFixed(3) : '') + (Math.abs(dy) > 0.001 ? ',y_' + dy.toFixed(3) : ''));
+    parts.push('fl_layer_apply,g_center' + (Math.abs(dx) > 0.001 ? ',x_' + dx.toFixed(3) : '') + (Math.abs(dy) > 0.001 ? ',y_' + dy.toFixed(3) : '')
+      + (t.from > 0 ? ',so_' + (t.from / e.speed).toFixed(2) : '') + (t.to > (t.from || 0) ? ',eo_' + (t.to / e.speed).toFixed(2) : ''));
   });
-  parts.push('q_auto,f_mp4,vc_h264');
+  if (e.fade) parts.push('e_fade:800', 'e_fade:-800');
+  if (o.fps) parts.push('fps_' + o.fps);
+  parts.push((e.quality || 'q_auto') + ',f_mp4,vc_h264');
+  if (o.res === 1080) parts.forEach((p, i) => { parts[i] = p.replace('w_720,h_1280', 'w_1080,h_1920').replace('w_720,h_720', 'w_1080,h_1080'); });
   return url.replace('/upload/', '/upload/' + parts.join('/') + '/').replace(/\.\w+$/, '.mp4');
 }
 
@@ -158,7 +184,7 @@ const readMeta = (file) => new Promise((resolve) => {
   v.preload = 'metadata'; v.muted = true;
   const done = (m) => { URL.revokeObjectURL(url); resolve(m); };
   const timer = setTimeout(() => done(null), 10000);
-  v.onloadedmetadata = () => { clearTimeout(timer); done({ duration: v.duration || 0, w: v.videoWidth || 0, h: v.videoHeight || 0 }); };
+  v.onloadedmetadata = () => { clearTimeout(timer); done({ duration: Number((/^rec-([\d.]+)s/.exec(file.name) || [])[1]) || v.duration || 0, w: v.videoWidth || 0, h: v.videoHeight || 0 }); };
   v.onerror = () => { clearTimeout(timer); done(null); };
   v.src = url;
 });
@@ -224,6 +250,18 @@ export default function FlashStudio() {
   const [filter, setFilter] = useState('none');
   const [frame, setFrame] = useState(remixId && remixType === 'duet' ? 'fill' : 'orig');
   const [volume, setVolume] = useState(100);
+  const [speed, setSpeed] = useState(1);
+  const [quality, setQuality] = useState('q_auto');
+  const [draft, setDraft] = useState(null);
+  const [voice, setVoice] = useState(null);
+  const [clips, setClips] = useState([]);
+  const [adjust, setAdjust] = useState(NO_ADJUST);
+  const [fade, setFade] = useState(false);
+  const [output, setOutput] = useState({ res: 720, fps: 0, reverse: false });
+  const publishLock = useRef(false);
+  const [transition, setTransition] = useState('');
+  const [music, setMusic] = useState(null);
+  const [recording, setRecording] = useState(null);          // 'main' | 'clip'
   const [texts, setTexts] = useState([]);
   const [selText, setSelText] = useState(null);
   const [coverMode, setCoverMode] = useState('frame');            // frame | file
@@ -275,7 +313,8 @@ export default function FlashStudio() {
   const stitch = !!source && remixType === 'stitch';
   const sel = texts.find((t) => t.id === selText) || null;
   const trimLen = trim.end - trim.start;
-  const hasEdits = trim.start > 0.05 || trim.end < meta.duration - 0.05 || filter !== 'none' || volume !== 100 || frame !== 'orig' || texts.some((t) => t.text.trim());
+  const totalLen = trimLen + clips.reduce((n, c) => n + clipLength(c), 0) - (transition ? 0.5 * clips.length : 0);
+  const hasEdits = trim.start > 0.05 || trim.end < meta.duration - 0.05 || filter !== 'none' || volume !== 100 || speed !== 1 || quality !== 'q_auto' || !!voice || clips.length > 0 || fade || output.res !== 720 || !!output.fps || output.reverse || !!music || Object.values(adjust).some(Boolean) || frame !== 'orig' || texts.some((t) => t.text.trim());
 
   const say = useCallback((t) => { setToast(t); setTimeout(() => setToast(''), 2200); }, []);
 
@@ -296,6 +335,29 @@ export default function FlashStudio() {
     return () => { alive = false; };
   }, [remixId]);
 
+  /* ── draft: autosave while editing, offer it back on the next visit ── */
+  useEffect(() => { if (user?.id && !remixId) loadDraft(user.id).then(setDraft); }, [user?.id, remixId]);
+  useEffect(() => {
+    if (!user?.id || remixId || !file || done || step === 'pick') return undefined;
+    const t = setTimeout(() => saveDraft(user.id, { file, transition, music, voice, clips, adjust, fade, output, trim, filter, frame, volume, speed, quality, texts, caps, coverT, caption, audience, pollOn, pollQ, pollOpts }), 1200);
+    return () => clearTimeout(t);
+  }, [user?.id, remixId, file, done, step, trim, filter, frame, volume, speed, quality, voice, clips, adjust, fade, output, transition, music, texts, caps, coverT, caption, audience, pollOn, pollQ, pollOpts]);
+  useEffect(() => { if (vref.current) vref.current.playbackRate = speed; }, [speed, playing, objUrl, step]);
+  const clipIds = useRef(new Map());
+  const addClip = async (f) => {
+    if (!f.type.startsWith('video/') || f.size > MAX_MB * 1024 * 1024) { say('Pick a video under ' + MAX_MB + ' MB'); return; }
+    const m = await readMeta(f);
+    if (!m?.duration) { say('Could not read that clip'); return; }
+    setClips((c) => [...c, { file: f, duration: m.duration, start: 0, end: Math.floor(m.duration * 10) / 10 }].slice(0, MAX_CLIPS));
+  };
+  const resumeDraft = async () => {
+    const d = draft;
+    await handleFile(d.file);
+    setTrim(d.trim); setFilter(d.filter); setFrame(d.frame); setVolume(d.volume); setSpeed(d.speed); setQuality(d.quality);
+    setVoice(d.voice || null); setClips(d.clips || []); setAdjust(d.adjust || NO_ADJUST); setFade(!!d.fade); setOutput(d.output || { res: 720, fps: 0, reverse: false }); setTransition(d.transition || ''); setMusic(d.music || null); setTexts(d.texts); setCaps(d.caps); setCoverT(d.coverT); setCaption(d.caption); setAudience(d.audience);
+    setPollOn(d.pollOn); setPollQ(d.pollQ); setPollOpts(d.pollOpts); setDraft(null);
+  };
+
   /* ── choosing a file ── */
   const onFile = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; handleFile(f); };
   const handleFile = async (f) => {
@@ -310,7 +372,7 @@ export default function FlashStudio() {
     setFile(f); setObjUrl(URL.createObjectURL(f)); setMeta(m);
     setTrim({ start: 0, end: Math.min(m.duration, MAX_LEN) });
     setCoverT(Math.min(0.5, m.duration / 2)); setCoverMode('frame'); setCoverFile(null); setCoverPreview('');
-    setFilter('none'); setVolume(100); setTexts([]); setSelText(null); setPlaying(false); setCaps([]);
+    setFilter('none'); setVolume(100); setSpeed(1); setQuality('q_auto'); setVoice(null); setClips([]); setAdjust(NO_ADJUST); setFade(false); setTransition(''); setMusic(null); setTexts([]); setSelText(null); setPlaying(false); setCaps([]);
     setFrame(remixId && remixType === 'duet' ? 'fill' : 'orig');
     setStep('edit'); setTool('trim');
   };
@@ -425,11 +487,18 @@ export default function FlashStudio() {
   const patchCap = (id, v) => setCaps((arr) => arr.map((c) => (c.id === id ? { ...c, ...v } : c)));
   const capNow = caps.find((c) => now - trim.start >= c.s && now - trim.start < c.e);
 
+  // A fast double tap must never post twice (state updates too late to stop it).
+  const publish = async (opts) => {
+    if (publishLock.current) return;
+    publishLock.current = true;
+    try { await runPublish(opts); } finally { publishLock.current = false; }
+  };
+
   /* ── publish ── */
   const fileKey = file ? file.name + ':' + file.size + ':' + file.lastModified : '';
-  const publish = async (opts = {}) => {
+  const runPublish = async (opts = {}) => {
     if (busy || !file || !user) return;
-    if (trimLen < MIN_LEN || trimLen > MAX_LEN + 0.5) { setError('Pick between 1 second and 3 minutes.'); return; }
+    if (trimLen < MIN_LEN || totalLen / speed > MAX_LEN + 0.5) { setError('Pick between 1 second and 3 minutes.'); return; }
     if (caption.length > 500) { setError('Caption is too long.'); return; }
     const pollOptions = pollOpts.map((o) => o.trim()).filter(Boolean);
     if (pollOn && (!pollQ.trim() || pollOptions.length < 2)) { setError('A poll needs a question and at least 2 options.'); return; }
@@ -449,13 +518,34 @@ export default function FlashStudio() {
       let duration = Math.round(up.duration);
       const useEdits = hasEdits && !opts.original;
       if (useEdits) {
-        const edited = buildEditUrl(up.url, { trim, meta, filter, frame, volume, texts });
+        let voiceId = '';
+        if (voice) {
+          const vr = await uploadAsset(new File([voice], 'voiceover', { type: voice.type }), 'video', null, { signal: ctrl.signal });
+          voiceId = vr.public_id;
+          if (!voiceId) throw new Error('Voiceover upload failed.');
+        }
+        const joined = [];
+        for (const c of clips) {                                 // one upload per file, even when split
+          let id = clipIds.current.get(c.file);
+          if (!id) {
+            id = (await uploadAsset(c.file, 'video', null, { signal: ctrl.signal })).public_id;
+            clipIds.current.set(c.file, id);
+          }
+          joined.push({ ...c, publicId: id });
+        }
+        let track = null;
+        if (music) {
+          const id = (await uploadAsset(music.file, 'video', null, { signal: ctrl.signal })).public_id;
+          if (!id) throw new Error('Music upload failed.');
+          track = { id, volume: music.volume };
+        }
+        const edited = buildEditUrl(up.url, { trim, meta, filter, frame, volume, texts, speed, quality, voiceId, clips: joined, adjust, fade, output, transition, music: track });
         setPhase('process');
         const ok = await verifyPlayable(edited);
         if (cancelRef.current) throw Object.assign(new Error('Cancelled'), { name: 'AbortError' });
         if (!ok) { setProblem(true); setBusy(false); setPhase(''); return; }
         videoUrl = edited;
-        duration = Math.round(trimLen);
+        duration = Math.round(totalLen / speed);
       }
 
       const coverKey = JSON.stringify([coverMode, coverT, coverFile && coverFile.name, useEdits ? [filter, frame, trim.start] : 0]);
@@ -483,7 +573,7 @@ export default function FlashStudio() {
 
       const lines = caps
         .filter((c) => c.t.trim() && c.s < trimLen)
-        .map((c) => ({ s: Math.round(c.s * 100) / 100, e: Math.round(Math.min(c.e, trimLen + 0.5) * 100) / 100, t: c.t.trim().slice(0, 100) }))
+        .map((c) => ({ s: Math.round((c.s / (useEdits ? speed : 1)) * 100) / 100, e: Math.round((Math.min(c.e, trimLen + 0.5) / (useEdits ? speed : 1)) * 100) / 100, t: c.t.trim().slice(0, 100) }))
         .filter((c) => c.e > c.s).sort((a, b) => a.s - b.s).slice(0, MAX_CAPS);
       if (lines.length) payload.captions = lines;
 
@@ -506,6 +596,7 @@ export default function FlashStudio() {
         if (pe) extra += 'The poll couldn’t be added: it needs the Stage 5 database update.';
       }
       setNote(extra);
+      clearDraft(user.id);
       setDone(true);
       await new Promise((r) => setTimeout(r, extra ? 2600 : 900));
       await dropGuard();
@@ -594,6 +685,15 @@ export default function FlashStudio() {
           </div>
           {error && <p className="text-[#DC2626] text-[13px] text-center">{error}</p>}
 
+          <button onClick={() => setRecording('main')} className="w-full h-12 rounded-2xl bg-[#11152E] text-white text-[14px] font-bold flex items-center justify-center gap-2"><Camera size={18} />Record with effects</button>
+          {draft?.file && (
+            <div className="flex items-center gap-2 rounded-2xl border border-[#E2E8F0] p-3">
+              <p className="flex-1 min-w-0 truncate text-[13px] font-semibold text-[#111827]">Unfinished: {draft.caption || draft.file.name}</p>
+              <button onClick={resumeDraft} className="h-10 px-4 rounded-full bg-[#7C3AED] text-white text-[13px] font-bold">Resume</button>
+              <button onClick={() => { clearDraft(user.id); setDraft(null); }} className="h-10 px-2 text-[13px] font-bold text-[#64748B]">Delete</button>
+            </div>
+          )}
+
           <div className="rounded-2xl border border-[#E2E8F0] divide-y divide-[#E2E8F0]">
             {[[Film, 'Vertical works best', 'Hold your phone upright (9:16) so your video fills the screen.'],
               [Clock, 'Short and sharp', 'The first 3 seconds decide whether people keep watching.'],
@@ -611,7 +711,7 @@ export default function FlashStudio() {
     );
   }
 
-  const fcss = filterOf(filter).css;
+  const fcss = ((filterOf(filter).css || '') + ' ' + adjustCss(adjust)).trim();
   const objFit = frame === 'fill' || duet ? 'cover' : 'contain';
   const ownStyle = duet ? { position: 'absolute', top: 0, bottom: 0, left: '50%', width: '50%' } : { position: 'absolute', inset: 0 };
 
@@ -768,7 +868,7 @@ export default function FlashStudio() {
                   <span className="px-2 py-0.5 rounded-md text-[#111827] font-bold text-center leading-snug" style={{ background: 'rgba(0,0,0,.62)', fontSize: Math.max(11, box.h * 0.03) }}>{capNow.t}</span>
                 </div>
               )}
-              {texts.map((t) => (
+              {texts.filter((t) => tool === 'text' || (now - trim.start >= (t.from || 0) && (!(t.to > (t.from || 0)) || now - trim.start < t.to))).map((t) => (
                 <div key={t.id} onPointerDown={(e) => textDown(e, t.id)} onPointerMove={textMove} onPointerUp={textUp} onPointerCancel={textUp}
                   className="absolute select-none font-extrabold text-center whitespace-nowrap rounded-md"
                   style={{
@@ -830,6 +930,15 @@ export default function FlashStudio() {
               </div>
               {sel ? (
                 <>
+                  <div className="flex gap-3 pb-2">
+                    {[['from', 'Show from (s)'], ['to', 'Hide at (s)']].map(([k, l]) => (
+                      <label key={k} className="flex-1 text-[12px] font-bold text-[#64748B]">{l}
+                        <input type="number" inputMode="decimal" min="0" max={Math.ceil(totalLen)} step="0.5" value={sel[k] ?? ''} placeholder={k === 'from' ? '0' : 'End'}
+                          onChange={(e) => patchText(sel.id, { [k]: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })}
+                          className="block w-full mt-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-[14px] text-[#111827]" />
+                      </label>
+                    ))}
+                  </div>
                   <div className="flex items-center gap-2 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
                     {TEXT_COLORS.map((c) => (
                       <button key={c} onClick={() => patchText(sel.id, { color: c })} aria-label={'Colour ' + c}
@@ -843,6 +952,33 @@ export default function FlashStudio() {
               ) : <p className="text-[12px] text-[#64748B]">Add text, then drag it on the video to place it. It shows for the whole video.</p>}
             </div>
           )}
+          {tool === 'clips' && !remixId && (
+            <div className="flex flex-col gap-3">
+              {file && clips.length > 0 && <div className="px-4 flex flex-col gap-2"><Timeline main={file} start={trim.start} end={trim.end} clips={clips} /><TransitionPicker value={transition} onChange={setTransition} /></div>}
+              <ClipsPanel clips={clips} onChange={setClips} onAdd={addClip} />
+              {clips.length < MAX_CLIPS && <button onClick={() => { videoPause(); setRecording('clip'); }} className="mx-4 h-11 rounded-full border border-[#7C3AED] text-[#7C3AED] text-[13px] font-bold">Record another clip</button>}
+            </div>
+          )}
+          {tool === 'adjust' && <AdjustPanel value={adjust} onChange={setAdjust} fade={fade} onFade={setFade} />}
+          {tool === 'speed' && (
+            <div className="flex flex-col gap-3">
+              {!remixId && (<>
+                <p className="text-[13px] font-bold">Playback speed</p>
+                <div className="flex gap-2">{[0.5, 1, 1.5, 2].map((v) => <Pill key={v} active={speed === v} onClick={() => setSpeed(v)}>{v}x</Pill>)}</div>
+              </>)}
+              <p className="text-[13px] font-bold">Resolution</p>
+              <div className="flex gap-2">{[720, 1080].map((v) => <Pill key={v} active={output.res === v} onClick={() => setOutput({ ...output, res: v })}>{v}p</Pill>)}</div>
+              <p className="text-[13px] font-bold">Frames per second</p>
+              <div className="flex gap-2">{[[0, 'Original'], [24, '24'], [30, '30']].map(([v, l]) => <Pill key={v} active={output.fps === v} onClick={() => setOutput({ ...output, fps: v })}>{l}</Pill>)}</div>
+              {!remixId && (<>
+                <p className="text-[13px] font-bold">Reverse video</p>
+                <div className="flex gap-2"><Pill active={output.reverse} onClick={() => setOutput({ ...output, reverse: !output.reverse })}>{output.reverse ? 'On' : 'Off'}</Pill></div>
+                <p className="text-[11px] opacity-70">You will see it reversed after publishing.</p>
+              </>)}
+              <p className="text-[13px] font-bold">Export quality</p>
+              <div className="flex gap-2">{[['q_auto:eco', 'Data saver'], ['q_auto', 'Standard'], ['q_auto:best', 'Best']].map(([v, l]) => <Pill key={v} active={quality === v} onClick={() => setQuality(v)}>{l}</Pill>)}</div>
+            </div>
+          )}
           {tool === 'sound' && (
             <div className="px-5">
               <div className="flex items-center gap-3">
@@ -852,6 +988,8 @@ export default function FlashStudio() {
                 <span className="w-12 text-right text-[#111827] text-[13px] font-bold">{volume}%</span>
               </div>
               <p className="text-[11px] text-[#64748B] mt-2 leading-snug">Changes the original sound of your video. The preview can’t play louder than 100%.</p>
+              {!remixId && <VoiceOver videoRef={vref} start={trim.start} maxSec={totalLen / speed} value={voice} onChange={setVoice} />}
+              {!remixId && <MusicPanel value={music} onChange={setMusic} />}
             </div>
           )}
           {tool === 'frame' && (
@@ -952,7 +1090,7 @@ export default function FlashStudio() {
             <p className="text-[#111827] font-bold text-[16px] mb-1">Discard this video?</p>
             <p className="text-[#64748B] text-[13px] leading-snug mb-4">Your edits will be lost. Your original video on your phone is not affected.</p>
             <div className="flex flex-col gap-2.5">
-              <button onClick={() => { setConfirmDiscard(false); dropGuard(); setStep('pick'); setFile(null); }} className="h-12 rounded-xl bg-[#E5484D] text-white font-bold">Discard</button>
+              <button onClick={() => { setConfirmDiscard(false); dropGuard(); clearDraft(user.id); setDraft(null); setStep('pick'); setFile(null); }} className="h-12 rounded-xl bg-[#E5484D] text-white font-bold">Discard</button>
               <button onClick={() => setConfirmDiscard(false)} className="h-12 rounded-xl bg-[#F1F5F9] text-[#111827] font-bold">Keep editing</button>
             </div>
           </div>
@@ -961,6 +1099,10 @@ export default function FlashStudio() {
 
       {toast && <div className="fixed left-1/2 -translate-x-1/2 bottom-28 z-[95] bg-black/85 text-white text-[13px] font-semibold px-4 py-2 rounded-full">{toast}</div>}
       {renderBusy()}
+      {recording && (
+        <Recorder maxSec={recording === 'main' ? MAX_LEN : Math.max(1, MAX_LEN - totalLen)} onClose={() => setRecording(null)}
+          onDone={(f) => { const target = recording; setRecording(null); if (target === 'main') handleFile(f); else addClip(f); }} />
+      )}
     </div>
   );
 }

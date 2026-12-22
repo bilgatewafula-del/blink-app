@@ -12,6 +12,14 @@ import { registerServiceWorker } from './registerSW';
 import './lib/prefs';
 import './lib/pwa';
 
+// Opened straight on an inner page (notification, shared link): put Home underneath,
+// so the phone's Back button goes Home instead of closing the app.
+const { pathname, search, hash } = window.location;
+if (!window.history.state?.idx && /^\/(post|chats|profile|notifications|flash|discover)(\/|$)/.test(pathname)) {
+  window.history.replaceState({ usr: null, key: 'default', idx: 0 }, '', '/');
+  window.history.pushState({ usr: null, key: 'deeplink', idx: 1 }, '', pathname + search + hash);
+}
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>

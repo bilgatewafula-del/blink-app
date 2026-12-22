@@ -38,7 +38,11 @@ export default function BottomNav() {
               key={tab.path}
               onClick={() => {
                 if (on) { window.scrollTo({ top: 0, behavior: 'smooth' }); window.dispatchEvent(new CustomEvent('blink:tab-reselect', { detail: tab.path })); }
-                else navigate(tab.path);
+                else if (tab.path === '/') {
+                  // Back to Home without stacking another copy of it
+                  if (location.state?.fromHome) navigate(-1);
+                  else navigate('/', { replace: true });
+                } else navigate(tab.path, { replace: location.pathname !== '/', state: { fromHome: location.pathname === '/' || !!location.state?.fromHome } });
               }}
               aria-label={tab.badge > 0 ? `${tab.label}, ${tab.badge} unread` : tab.label}
               aria-current={on ? 'page' : undefined}

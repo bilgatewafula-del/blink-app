@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
+import { Sparkles, Clapperboard, Briefcase } from 'lucide-react';
 import {
   ArrowLeft, ChevronRight, X, Check, User, Mail, Smartphone, KeyRound, MessageCircle, MessagesSquare, UserPlus, Ban,
   VolumeX, EyeOff, Bell, Heart, Users, AtSign, Moon, Type, Play, Gauge, ImageIcon, Zap, ShieldCheck, LogOut,
@@ -28,6 +29,9 @@ const NOTIF = [
   { key: 'notif_messages', label: 'Messages', Icon: MessageCircle },
   { key: 'notif_mentions', label: 'Mentions', Icon: AtSign },
   { key: 'notif_system', label: 'Announcements', Icon: Bell },
+  { key: 'notif_creator_activity', label: 'Creator activity', Icon: Sparkles },
+  { key: 'notif_video_activity', label: 'Video activity', Icon: Clapperboard },
+  { key: 'notif_business_updates', label: 'Business updates', Icon: Briefcase },
 ];
 const WHO = [{ key: 'everyone', label: 'Everyone' }, { key: 'followers', label: 'People who follow me' }, { key: 'nobody', label: 'Nobody' }];
 const LABEL = {
@@ -40,7 +44,7 @@ function Toggle({ value, onChange }) {
   return (
     <button type="button" role="switch" aria-checked={!!value} onClick={(e) => { e.stopPropagation(); onChange(!value); }}
       className={'relative w-12 h-7 rounded-full transition-colors duration-200 flex-shrink-0 ' + (value ? 'bg-[#7C3AED]' : 'bg-[#E2E8F0]')}>
-      <span className={'absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ' + (value ? 'translate-x-6' : 'translate-x-1')} />
+      <span className={'absolute left-0 top-1 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ' + (value ? 'translate-x-6' : 'translate-x-1')} />
     </button>
   );
 }
@@ -515,7 +519,7 @@ export default function SettingsPage() {
                 },
               }} />
           ),
-          (push.supported && push.configured && push.enabled) && (
+          (['blink', 'admin'].includes(profile?.role) && push.supported && push.configured && push.enabled) && (
             <Row key="pushtest" icon={Bell} label="Send a test notification" sub="Check that alerts show up on this phone"
               onPress={() => sendLocalTest().then(() => say('Test sent')).catch(() => say("Couldn't show a test notification."))} />
           ),

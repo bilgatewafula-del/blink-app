@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">B-Link</string>
+    <string name="title_activity_main">B-Link</string>
+    <string name="package_name">com.blink.social</string>
+    <string name="custom_url_scheme">com.blink.social</string>
+</resources>

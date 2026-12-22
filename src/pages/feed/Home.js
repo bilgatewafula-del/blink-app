@@ -546,7 +546,7 @@ export default function Home() {
   ];
 
   return (
-    <div className="min-h-screen bl-page bl-dark pb-24">
+    <div className="min-h-screen bl-page bl-feed pb-24">
       <Drawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       {/* Toast */}
@@ -557,15 +557,15 @@ export default function Home() {
       )}
 
       {/* ── Brand header (Midnight Navy) ── */}
-      <header className="sticky top-0 z-20 bg-[#11152E]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="sticky top-0 z-20 bg-white border-b border-[#CED0D4]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #7C3AED, #5B21B6)' }}>
               <span className="text-white font-black text-[19px] leading-none italic">B</span>
             </div>
             <div className="leading-none">
-              <p className="text-white font-extrabold text-[20px] tracking-tight">B-Link</p>
-              <p className="text-[#94A3B8] text-[10px] font-medium mt-0.5">Connect · Share · Belong</p>
+              <p className="text-[#050505] font-extrabold text-[20px] tracking-tight">B-Link</p>
+              <p className="text-[#65676B] text-[10px] font-medium mt-0.5">Connect · Share · Belong</p>
             </div>
           </div>
 
@@ -573,18 +573,18 @@ export default function Home() {
             <button
               onClick={() => navigate('/discover')}
               aria-label="Search"
-              className="w-10 h-10 rounded-xl hover:bg-white/10 active:bg-white/15 flex items-center justify-center transition-colors"
+              className="w-10 h-10 rounded-xl hover:bg-black/5 active:bg-black/10 flex items-center justify-center transition-colors"
             >
-              <Search size={22} className="text-white" />
+              <Search size={22} className="text-[#050505]" />
             </button>
             <button
               onClick={() => navigate('/notifications')}
               aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
-              className="relative w-10 h-10 rounded-xl hover:bg-white/10 active:bg-white/15 flex items-center justify-center transition-colors"
+              className="relative w-10 h-10 rounded-xl hover:bg-black/5 active:bg-black/10 flex items-center justify-center transition-colors"
             >
-              <Bell size={22} className="text-white" />
+              <Bell size={22} className="text-[#050505]" />
               {unread > 0 && (
-                <span className="absolute top-1 right-1 min-w-[17px] h-[17px] bg-[#E11D48] rounded-full text-[10px] text-white flex items-center justify-center font-bold px-1 border-2 border-[#11152E]">
+                <span className="absolute top-1 right-1 min-w-[17px] h-[17px] bg-[#E11D48] rounded-full text-[10px] text-white flex items-center justify-center font-bold px-1 border-2 border-white">
                   {unread > 9 ? '9+' : unread}
                 </span>
               )}
@@ -592,9 +592,9 @@ export default function Home() {
             <button
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="w-10 h-10 rounded-xl hover:bg-white/10 active:bg-white/15 flex items-center justify-center transition-colors"
+              className="w-10 h-10 rounded-xl hover:bg-black/5 active:bg-black/10 flex items-center justify-center transition-colors"
             >
-              <Menu size={22} className="text-white" />
+              <Menu size={22} className="text-[#050505]" />
             </button>
           </div>
         </div>

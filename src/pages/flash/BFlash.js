@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import GiftSheet from '../../components/growth/GiftSheet';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { GraduationCap } from 'lucide-react';
 import {
   Heart, MessageCircle, Bookmark, Share2, Gift, EllipsisVertical, Play, Pause, Volume2, VolumeX,
   Plus, X, Zap, Flag, Settings, Clapperboard, EyeOff, BellOff, Ban, RefreshCw, Link2,
@@ -336,6 +337,7 @@ function Slide({
   const isStitch = !!rsrc && post.remix_type === 'stitch';
   const clipEnd = Number(post.remix_clip_end) || 3;
   const [capText, setCapText] = useState('');
+  const [capWord, setCapWord] = useState(0);
   const capRef = useRef('');
   const caps = Array.isArray(post.captions) && post.captions.length ? post.captions : null;
   const poll = post.poll && Array.isArray(post.poll.options) ? post.poll : null;
@@ -485,6 +487,26 @@ function Slide({
   };
   const onPointerCancel = () => { clearTimeout(pressTimer.current); gesture.current = null; };
 
+  // one watch record per viewing session; never for the creator's own views
+  useEffect(() => {
+    if (!active || isMine) return undefined;
+    const session = window.crypto?.randomUUID?.();
+    let ms = 0, dur = 0, last = Date.now(), sent = 0;
+    const timer = setInterval(() => {
+      const v = vref.current, now = Date.now();
+      if (v && !v.paused && !document.hidden) { ms += Math.min(now - last, 1500); dur = v.duration || dur; }
+      last = now;
+    }, 1000);
+    const flush = () => {
+      if (!session || !dur || ms - sent < 1000) return;
+      sent = ms;
+      supabase.rpc('record_flash_video_watch', { p_post_id: post.id, p_session_id: session, p_watched_ms: Math.round(ms), p_duration_ms: Math.round(dur * 1000), p_source: 'bflash' })
+        .then(({ error }) => { if (error) console.warn('watch:', error.message); });
+    };
+    document.addEventListener('visibilitychange', flush);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', flush); flush(); };
+  }, [active, isMine, post.id]);
+
   const onTimeUpdate = () => {
     const v = vref.current, b = barRef.current;
     if (!v) return;
@@ -494,6 +516,7 @@ function Slide({
       const tNow = v.currentTime;
       const line = caps.find((c) => tNow >= c.s && tNow < c.e);
       const txt = line ? line.t : '';
+      if (line) setCapWord(Math.floor(((tNow - line.s) / (line.e - line.s)) * line.t.split(/\s+/).length));
       if (txt !== capRef.current) { capRef.current = txt; setCapText(txt); }
     }
     if (!b || !v.duration) return;
@@ -577,7 +600,7 @@ function Slide({
         )}
         {capText && showCaptions && !showingSrc && (
           <div className="absolute pointer-events-none flex justify-center" style={{ left: 16, right: leftHanded ? 16 : 72, bottom: split ? 10 : '24%' }}>
-            <span className="px-2.5 py-1 rounded-lg text-white text-[15px] font-bold leading-snug text-center" style={{ background: 'rgba(0,0,0,.62)' }}>{capText}</span>
+            <span className="px-2.5 py-1 rounded-lg text-white text-[15px] font-bold leading-snug text-center" style={{ background: 'rgba(0,0,0,.62)' }}>{capText.split(/\s+/).map((w, i) => <span key={i} className={'inline-block mx-0.5 transition-transform ' + (i === capWord ? 'text-[#FBBF24] scale-110' : '')}>{w}</span>)}</span>
           </div>
         )}
         {showProgress && (
@@ -609,12 +632,6 @@ function Slide({
                 style={{ background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(6px)' }}>
                 {isStitch ? <Combine size={13} /> : <Columns2 size={13} />}
                 <span className="truncate">{isStitch ? 'Stitch with' : 'Duet with'} @{(rsrc.users && rsrc.users.username) || 'creator'}</span>
-              </button>
-            )}
-            {poll && (
-              <button onClick={onPoll} className="pointer-events-auto mb-1.5 h-7 px-2.5 rounded-full flex items-center gap-1.5 text-white text-[12px] font-bold max-w-full"
-                style={{ background: 'rgba(77,182,255,.30)', border: '1px solid rgba(77,182,255,.55)' }}>
-                <BarChart3 size={13} /> <span className="truncate">Poll: {poll.question}</span>
               </button>
             )}
             {post.caption && (
@@ -749,11 +766,11 @@ export default function BFlash() {
     });
   }, [user?.id]);
 
-  const baseQuery = useCallback(() => {
+  const baseQuery = useCallback((which) => {
     let q = supabase.from('posts').select(selectStr())
       .not('video_url', 'is', null)
       .eq('is_draft', false)
-      .eq('audience', 'public')
+      .in('audience', which === 'following' ? ['public', 'followers'] : ['public'])
       .neq('status', 'deleted')
       .neq('status', 'hidden');
     if (tagFilter) q = q.or('hashtags.cs.{' + tagFilter + '},hashtags.cs.{' + tagFilter.toLowerCase() + '}');
@@ -809,7 +826,7 @@ export default function BFlash() {
       followRef.current = [...(fl || []).map((f) => f.following_id), user.id];
     }
     const build = () => {
-      let q = baseQuery().order('created_at', { ascending: false }).limit(which === 'foryou' ? PAGE * 2 : PAGE);
+      let q = baseQuery(which).order('created_at', { ascending: false }).limit(which === 'foryou' ? PAGE * 2 : PAGE);
       if (!first && cursorRef.current) q = q.lt('created_at', cursorRef.current);
       if (which === 'following') q = q.in('user_id', followRef.current);
       return q;
@@ -1185,6 +1202,9 @@ export default function BFlash() {
               <span className="text-white font-extrabold text-[17px] tracking-tight">B-Flash</span>
             </div>
             <div className="flex items-center pointer-events-auto">
+              <button onClick={() => go('/flash/series')} aria-label="Learning Trails" className="w-11 h-11 flex items-center justify-center active:scale-90 transition-transform">
+                <GraduationCap size={22} strokeWidth={STROKE} color="#fff" />
+              </button>
               <button onClick={() => setSearchOpen(true)} aria-label="Search B-Flash" className="w-11 h-11 flex items-center justify-center active:scale-90 transition-transform">
                 <Search size={22} strokeWidth={STROKE} color="#fff" />
               </button>
@@ -1499,6 +1519,26 @@ function EditSheet({ post, onClose, onSave }) {
 /* ── owner: analytics from real counters ── */
 function InsightsSheet({ post, onClose }) {
   const [data, setData] = useState(null);
+  const [watch, setWatch] = useState(null);             // audience totals only, never viewer rows
+  useEffect(() => {
+    let alive = true;
+    supabase.rpc('get_flash_video_insights', { p_post_id: post.id }).then(({ data: d, error }) => {
+      const row = Array.isArray(d) ? d[0] : d;
+      if (!alive) return;
+      if (error || !row) { setWatch([]); return; }
+      const out = [];
+      const walk = (o, prefix) => Object.entries(o).forEach(([k, v]) => {
+        if (v && typeof v === 'object') { walk(v, k + ' '); return; }
+        if (v === null || /(^|_)id$/.test(k)) return;
+        const name = (prefix + k).replace(/_/g, ' ').replace(/ ms\b/, '').trim();
+        const val = /_ms$/.test(k) ? (Number(v) / 1000).toFixed(1) + ' s' : /rate|percent/i.test(k) ? Math.round(Number(v) * 10) / 10 + '%' : v;
+        out.push([name.charAt(0).toUpperCase() + name.slice(1), val]);
+      });
+      walk(row, '');
+      setWatch(out);
+    });
+    return () => { alive = false; };
+  }, [post.id]);
   const [err, setErr] = useState('');
   useEffect(() => {
     let alive = true;
@@ -1511,6 +1551,16 @@ function InsightsSheet({ post, onClose }) {
   const cells = data ? [['Views', data.views], ['Likes', data.likes], ['Comments', data.comments], ['Shares', data.shares], ['Saves', data.saves], ['Engagement', data.engagement + '%']] : [];
   return (
     <Sheet onClose={onClose} title="Video analytics">
+      {watch && watch.length > 0 && (
+        <dl className="px-5 mb-3">
+          {watch.map(([l, v]) => (
+            <div key={l} className="flex justify-between gap-3 py-1.5 border-b border-white/10 text-[14px]">
+              <dt className="text-[#94A3B8]">{l}</dt><dd className="text-white font-bold">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {watch && watch.length === 0 && <p className="px-5 pb-3 text-[#94A3B8] text-[13px]">Watch-time figures are not available yet.</p>}
       {!data && !err && <div className="flex justify-center py-8 text-white"><Spinner size={24} /></div>}
       {err && <p className="px-5 pb-4 text-[#64748B]">{err}</p>}
       {data && (

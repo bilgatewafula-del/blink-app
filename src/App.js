@@ -109,10 +109,7 @@ function ComingSoon({ title }) {
     </div>
   );
 }
-const SavedPosts = () => <ComingSoon title="Saved Posts" />;
-const BLinkAI    = () => <ComingSoon title="B-Link AI"   />;
 const NewsPage   = () => <ComingSoon title="News"         />;
-const VibesPage  = () => <ComingSoon title="Vibes"        />;
 
 /* ── Loaders ── */
 function PageLoader() {
@@ -248,13 +245,10 @@ function AppShell() {
           <Route path="/edit-profile"  element={<ProtectedRoute><EditProfile /></ProtectedRoute>} />
 
           {/* Drawer routes */}
-          <Route path="/saved"    element={<ProtectedRoute><SavedPosts /></ProtectedRoute>} />
-          <Route path="/ai"       element={<ProtectedRoute><BLinkAI /></ProtectedRoute>} />
           <Route path="/news"     element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
           <Route path="/help"     element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
           <Route path="/about"    element={<ProtectedRoute><AboutPage /></ProtectedRoute>} />
-          <Route path="/vibes"    element={<ProtectedRoute><VibesPage /></ProtectedRoute>} />
 
           {/* Admin */}
           <Route path="/admin"          element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />
