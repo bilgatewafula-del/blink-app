@@ -48,9 +48,10 @@ const TYPE_CONFIG = {
 
 const TABS = [
   { key:'all',      label:'All'      },
-  { key:'activity', label:'Activity' },
   { key:'social',   label:'Social'   },
   { key:'messages', label:'Messages' },
+  { key:'creator',  label:'Creator'  },
+  { key:'business', label:'Business' },
   { key:'system',   label:'System'   },
 ];
 
@@ -342,7 +343,7 @@ export default function Notifications() {
   useEffect(() => {
     const ch = supabase.channel('notifs:' + user.id)
       .on('postgres_changes', {
-        event: 'INSERT', schema: 'public', table: 'notifications',
+        event: '*', schema: 'public', table: 'notifications',
         filter: 'user_id=eq.' + user.id,
       }, () => { fetchNotifications({ silent: true }); })
       .subscribe();
@@ -368,7 +369,7 @@ export default function Notifications() {
       .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: false })
-      .limit(5);
+      .limit(50);
 
     if (!data?.length) return;
 
@@ -383,15 +384,19 @@ export default function Notifications() {
   };
 
   const reqRef = useRef(0);
+  const limitRef = useRef(40);
+  const [hasMore, setHasMore] = useState(false);
+  const [failed, setFailed] = useState('');
 
   const fetchNotifications = async ({ silent = false } = {}) => {
     const reqId = ++reqRef.current;          // ignore answers that arrive after a newer request
     if (!silent) setLoading(true);
     const tabTypes = {
-      activity: ['like','haha','wow','sad','angry','fire','comment','reply','repost','quote','share','milestone','achievement'],
-      social:   ['follow','follow_request','mention'],
+      social:   ['follow','follow_request','mention','like','haha','wow','sad','angry','fire','comment','reply'],
       messages: ['message'],
-      system:   ['admin_action','announcement','system','warning','restrict','suspend','ban'],
+      creator:  ['repost','quote','share','milestone','achievement'],
+      business: ['business','promotion','verification'],
+      system:   ['admin_action','announcement','system','warning','restrict','suspend','ban','alert','info','test'],
     };
 
     let q = supabase
@@ -399,15 +404,24 @@ export default function Notifications() {
       .select('*, from_user:from_user_id(id,username,display_name,avatar_url,is_verified)')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
-      .limit(80);
+      .limit(limitRef.current);
 
     if (activeTab !== 'all') {
       const types = tabTypes[activeTab];
-      if (types) q = q.in('type', types);
+      // the database names these by prefix (commerce_..., brand_..., flash_...)
+      const prefixes = {
+        creator:  ['flash_', 'creator_'],
+        business: ['business_', 'commerce_', 'promotion_', 'affiliate_', 'brand_', 'seller_', 'workshop_', 'community_'],
+      }[activeTab];
+      if (prefixes) q = q.or(['type.in.(' + types.join(',') + ')', ...prefixes.map((p) => 'type.like.' + p + '*')].join(','));
+      else if (types) q = q.in('type', types);
     }
 
-    const { data } = await q;
+    const { data, error } = await q;
     if (reqId !== reqRef.current) return;
+    if (error) { setFailed('Could not load notifications.'); setLoading(false); return; }
+    setFailed('');
+    setHasMore((data || []).length === limitRef.current);
     setNotifs(data || []);
 
     // Today stats
@@ -425,18 +439,13 @@ export default function Notifications() {
 
     setLoading(false);
 
-    // Mark what was just shown as read (except system ones that need attention).
-    // The list keeps its "new" highlight for this visit; only the badge clears.
-    const toMark = (data || []).filter((n) => !n.is_read && !['ban', 'restrict', 'suspend', 'warning'].includes(n.type)).map((n) => n.id);
-    if (toMark.length) {
-      await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).in('id', toMark);
-    }
     fetchUnreadCount();
   };
 
   const handleMarkAllRead = async () => {
-    await supabase.from('notifications').update({ is_read: true })
+    const { error } = await supabase.from('notifications').update({ is_read: true })
       .eq('user_id', user.id).eq('is_read', false);
+    if (error) { setFailed('Could not mark as read. Try again.'); return; }
     setNotifs(prev => prev.map(n => ({ ...n, is_read: true })));
     setUnreadCount(0);
   };
@@ -457,7 +466,12 @@ export default function Notifications() {
     setNotifs(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
 
     // Navigate
+    const area = [['commerce_', '/orders'], ['business_lead', '/business/leads'], ['brand_', '/brand-deals'],
+      ['seller_', '/business/earnings'], ['affiliate_', '/affiliate']].find(([p]) => n.type.startsWith(p));
+    if (area) { navigate(area[1]); return; }
     if (['like','haha','wow','sad','angry','fire','comment','reply','repost','quote','share'].includes(n.type) && n.ref_id) {
+      navigate('/post/' + n.ref_id);
+    } else if (n.type === 'mention' && n.ref_id) {
       navigate('/post/' + n.ref_id);
     } else if (['follow','follow_request','mention'].includes(n.type)) {
       navigate('/profile/' + n.from_user?.username);
@@ -492,6 +506,7 @@ export default function Notifications() {
   };
 
   const grouped = groupByDate(notifs);
+  const loadOlder = () => { limitRef.current += 40; fetchNotifications({ silent: true }); };
 
   return (
     <div className="min-h-screen bg-[#E6E9F6] pb-24">
@@ -503,6 +518,9 @@ export default function Notifications() {
           onSent={() => { fetchNotifications(); fetchAnnouncements(); }}
         />
       )}
+
+      {failed && <p role="alert" className="bg-[#FEF2F2] text-[#B91C1C] text-[13px] font-semibold px-4 py-2">{failed} <button onClick={() => fetchNotifications()} className="underline ml-1">Retry</button></p>}
+      {hasMore && !failed && <button onClick={loadOlder} className="fixed bottom-20 left-1/2 -translate-x-1/2 z-20 bg-[#11152E] text-white text-[12px] font-bold rounded-full px-4 py-2 shadow-lg">Load older</button>}
 
       {/* ── TOP BAR ── */}
       <div className="sticky top-0 z-20 bg-[#11152E]">
@@ -671,13 +689,15 @@ export default function Notifications() {
                     const names   = n.actor_names?.length   ? n.actor_names   : [n.from_user?.display_name];
                     const count   = n.grouped_count || 1;
                     const isFollow = n.type === 'follow';
-                    const isSystem = ['admin_action','system','ban','restrict','suspend','warning','announcement'].includes(n.type);
+                    const isSystem = /^(business|commerce|promotion|affiliate|brand|seller|premium)_/.test(n.type) || ['alert','info','test','verification','admin_action','system','ban','restrict','suspend','warning','announcement'].includes(n.type);
 
                     return (
-                      <button
+                      <div
+                        role="button" tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleTapNotif(n); }}
                         key={n.id}
                         onClick={() => handleTapNotif(n)}
-                        className={'w-full flex items-start gap-3 px-3 py-3 rounded-2xl transition-all hover:bg-[#F8FAFC] text-left ' +
+                        className={'cursor-pointer w-full flex items-start gap-3 px-3 py-3 rounded-2xl transition-all hover:bg-[#F8FAFC] text-left ' +
                           (!n.is_read ? 'bg-[#7C3AED]/[0.06] border border-[#7C3AED]/[0.12]' : '')}
                       >
                         {/* Avatar / Icon area */}
@@ -771,7 +791,7 @@ export default function Notifications() {
                             </div>
                           )}
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>

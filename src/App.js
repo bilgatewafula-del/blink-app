@@ -22,6 +22,7 @@ const Verify2FA = lazy(() => import('./pages/auth/Verify2FA'));
 const Home               = lazy(() => import('./pages/feed/Home'));
 const Discover           = lazy(() => import('./pages/discover/Discover'));
 const BFlash             = lazy(() => import('./pages/flash/BFlash'));
+const Series             = lazy(() => import('./pages/flash/Series'));
 const FlashStudio        = lazy(() => import('./pages/flash/FlashStudio'));
 const MyVideos           = lazy(() => import('./pages/flash/MyVideos'));
 const Notifications      = lazy(() => import('./pages/notifications/Notifications'));
@@ -236,6 +237,7 @@ function AppShell() {
           <Route path="/"              element={<ProtectedRoute><Home /></ProtectedRoute>} />
           <Route path="/discover"      element={<ProtectedRoute><Discover /></ProtectedRoute>} />
           <Route path="/flash"         element={<ProtectedRoute><BFlash /></ProtectedRoute>} />
+          <Route path="/flash/series"  element={<ProtectedRoute><Series /></ProtectedRoute>} />
           <Route path="/flash/create"  element={<ProtectedRoute><FlashStudio /></ProtectedRoute>} />
           <Route path="/flash/me"      element={<ProtectedRoute><MyVideos /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />

@@ -1,3 +1,4 @@
+import PollCard from './PollCard';
 // src/components/post/Comments.js
 // Compact, Instagram/TikTok-style comments: opens as a bottom sheet from the
 // feed (CommentsSheet) or inline on the post page (CommentsPanel).
@@ -365,6 +366,7 @@ export function CommentsPanel({ post, count, onCountChange, onNavigate, onEmojiT
       </div>
 
       <div className={inline ? '' : 'flex-1 min-h-0 overflow-y-auto'} style={{ overscrollBehavior: 'contain' }}>
+        {Array.isArray(post.poll?.options) && <PollCard postId={postId} poll={post.poll} />}
         {fresh > 0 && (
           <button onClick={() => load(true)} className="sticky top-2 z-10 mx-auto flex items-center gap-1.5 bg-[#7C3AED] text-white text-[12px] font-bold rounded-full px-3.5 py-1.5 shadow-lg mt-2">
             <ArrowDown size={13} /> {fresh} new comment{fresh === 1 ? '' : 's'}

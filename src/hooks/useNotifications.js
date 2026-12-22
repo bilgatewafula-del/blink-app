@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient';
 export const sendNotification = async ({ to, from, type, message, refId }) => {
   if (!to || !from || to === from) return;
   try {
-    await supabase.from('notifications').insert({
+    const { error } = await supabase.from('notifications').insert({
       user_id: to,
       from_user_id: from,
       type,
@@ -11,6 +11,8 @@ export const sendNotification = async ({ to, from, type, message, refId }) => {
       ref_id: refId || null,
       is_read: false,
     });
+    if (error) console.warn('Notification not saved:', error.message);
+    return !error;
   } catch (err) {
     console.warn('Notification error:', err);
   }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
+import { Sparkles, Clapperboard, Briefcase } from 'lucide-react';
 import {
   ArrowLeft, ChevronRight, X, Check, User, Mail, Smartphone, KeyRound, MessageCircle, MessagesSquare, UserPlus, Ban,
   VolumeX, EyeOff, Bell, Heart, Users, AtSign, Moon, Type, Play, Gauge, ImageIcon, Zap, ShieldCheck, LogOut,
@@ -28,6 +29,9 @@ const NOTIF = [
   { key: 'notif_messages', label: 'Messages', Icon: MessageCircle },
   { key: 'notif_mentions', label: 'Mentions', Icon: AtSign },
   { key: 'notif_system', label: 'Announcements', Icon: Bell },
+  { key: 'notif_creator_activity', label: 'Creator activity', Icon: Sparkles },
+  { key: 'notif_video_activity', label: 'Video activity', Icon: Clapperboard },
+  { key: 'notif_business_updates', label: 'Business updates', Icon: Briefcase },
 ];
 const WHO = [{ key: 'everyone', label: 'Everyone' }, { key: 'followers', label: 'People who follow me' }, { key: 'nobody', label: 'Nobody' }];
 const LABEL = {
@@ -499,6 +503,19 @@ export default function SettingsPage() {
       <Section title="Notifications">
         {[
           ...NOTIF.map((n) => <Row key={n.key} icon={n.Icon} label={n.label} toggle={{ value: get(n.key, true), onChange: (v) => save(n.key, v) }} />),
+          <Row key="quiet" icon={Moon} label="Quiet hours" toggle={{ value: get('quiet_hours', false), onChange: (v) => { if (v) save('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone); save('quiet_hours', v); } }} />,
+          get('quiet_hours', false) && (
+            <div key="quiet-times" className="px-4 py-3">
+              <div className="flex gap-3">
+                {[['quiet_start', 'From', '22:00'], ['quiet_end', 'To', '07:00']].map(([k, l, d]) => (
+                  <label key={k} className="flex-1 text-[12px] font-bold text-[#64748B]">{l}
+                    <input type="time" value={String(get(k, d)).slice(0, 5)} onChange={(e) => e.target.value && save(k, e.target.value)} className="block w-full mt-1 rounded-xl border border-[#E2E8F0] px-3 py-2 text-[14px] text-[#111827]" />
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-[12px] text-[#64748B]">Time zone: {get('timezone', 'not set')}</p>
+            </div>
+          ),
           (push.supported && push.configured) && (
             <Row key="push" icon={Smartphone} label="Push notifications on this phone"
               sub={push.needsInstall ? 'Add B-Link to your Home Screen first'
