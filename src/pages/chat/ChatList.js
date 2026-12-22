@@ -204,7 +204,7 @@ const ChatList = () => {
   };
 
   useEffect(() => {
-    const t = safeLike(peopleQuery);
+    const t = safeLike(peopleQuery).replace(/[^\p{L}\p{N} _.-]/gu, '');
     if (t.length < 2) { setPeople([]); setPeopleBusy(false); return; }
     setPeopleBusy(true);
     const timer = setTimeout(async () => {

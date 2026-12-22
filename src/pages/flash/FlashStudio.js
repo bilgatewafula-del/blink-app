@@ -27,7 +27,7 @@ import MentionTextarea from '../../components/MentionTextarea';
 import { Spinner } from '../../components/ui';
 import { goBack } from '../../lib/nav';
 
-const ACCENT = '#E11D48';
+const ACCENT = '#2563EB';
 const MAX_LEN = 180;           // seconds
 const MIN_LEN = 1;
 const MAX_MB = 100;
@@ -90,12 +90,14 @@ const frameBox = (frame, meta) => {
 function buildEditUrl(url, e) {
   if (!url.includes('/video/upload/')) return url;
   const parts = [];
+  const o = e.output || {};
   if (e.trim.start > 0.05 || e.trim.end < e.meta.duration - 0.05) parts.push('so_' + e.trim.start.toFixed(2) + ',eo_' + e.trim.end.toFixed(2));
   if (e.clips.length) {
     parts.push('c_fill,w_720,h_1280');
     parts.push(...spliceParts(e.clips, e.transition));
   }
   parts.push(...adjustParts(e.adjust));
+  if (o.reverse) parts.push('e_reverse');
   filterOf(e.filter).cld.forEach((c) => parts.push(c));
   if (e.speed !== 1) parts.push('e_accelerate:' + Math.round((e.speed - 1) * 100));
   if (e.volume === 0) parts.push('e_volume:mute');
@@ -104,7 +106,9 @@ function buildEditUrl(url, e) {
   else if (e.frame === 'fit') parts.push('b_blurred:400:15,c_pad,w_720,h_1280');
   else if (e.frame === 'square') parts.push('c_fill,w_720,h_720');
   else parts.push('c_limit,w_720,h_1280');
-  const H = frameBox(e.frame, e.meta).h;
+  const fit = (w, h) => Math.min(w / (e.meta.w || 720), h / (e.meta.h || 1280), 1);
+  const scale = o.res !== 1080 ? 1 : e.frame === 'orig' ? fit(1080, 1920) / fit(720, 1280) : 1.5;
+  const H = frameBox(e.frame, e.meta).h * scale;
   if (e.voiceId) parts.push('l_audio:' + e.voiceId.replace(/\//g, ':'), 'fl_layer_apply');
   if (e.music) parts.push('l_audio:' + e.music.id.replace(/\//g, ':'), 'e_volume:' + e.music.volume, 'fl_layer_apply');
   e.texts.filter((t) => t.text.trim()).forEach((t) => {
@@ -116,7 +120,9 @@ function buildEditUrl(url, e) {
       + (t.from > 0 ? ',so_' + (t.from / e.speed).toFixed(2) : '') + (t.to > (t.from || 0) ? ',eo_' + (t.to / e.speed).toFixed(2) : ''));
   });
   if (e.fade) parts.push('e_fade:800', 'e_fade:-800');
+  if (o.fps) parts.push('fps_' + o.fps);
   parts.push((e.quality || 'q_auto') + ',f_mp4,vc_h264');
+  if (o.res === 1080) parts.forEach((p, i) => { parts[i] = p.replace('w_720,h_1280', 'w_1080,h_1920').replace('w_720,h_720', 'w_1080,h_1080'); });
   return url.replace('/upload/', '/upload/' + parts.join('/') + '/').replace(/\.\w+$/, '.mp4');
 }
 
@@ -251,6 +257,8 @@ export default function FlashStudio() {
   const [clips, setClips] = useState([]);
   const [adjust, setAdjust] = useState(NO_ADJUST);
   const [fade, setFade] = useState(false);
+  const [output, setOutput] = useState({ res: 720, fps: 0, reverse: false });
+  const publishLock = useRef(false);
   const [transition, setTransition] = useState('');
   const [music, setMusic] = useState(null);
   const [recording, setRecording] = useState(null);          // 'main' | 'clip'
@@ -306,7 +314,7 @@ export default function FlashStudio() {
   const sel = texts.find((t) => t.id === selText) || null;
   const trimLen = trim.end - trim.start;
   const totalLen = trimLen + clips.reduce((n, c) => n + clipLength(c), 0) - (transition ? 0.5 * clips.length : 0);
-  const hasEdits = trim.start > 0.05 || trim.end < meta.duration - 0.05 || filter !== 'none' || volume !== 100 || speed !== 1 || quality !== 'q_auto' || !!voice || clips.length > 0 || fade || !!music || Object.values(adjust).some(Boolean) || frame !== 'orig' || texts.some((t) => t.text.trim());
+  const hasEdits = trim.start > 0.05 || trim.end < meta.duration - 0.05 || filter !== 'none' || volume !== 100 || speed !== 1 || quality !== 'q_auto' || !!voice || clips.length > 0 || fade || output.res !== 720 || !!output.fps || output.reverse || !!music || Object.values(adjust).some(Boolean) || frame !== 'orig' || texts.some((t) => t.text.trim());
 
   const say = useCallback((t) => { setToast(t); setTimeout(() => setToast(''), 2200); }, []);
 
@@ -331,9 +339,9 @@ export default function FlashStudio() {
   useEffect(() => { if (user?.id && !remixId) loadDraft(user.id).then(setDraft); }, [user?.id, remixId]);
   useEffect(() => {
     if (!user?.id || remixId || !file || done || step === 'pick') return undefined;
-    const t = setTimeout(() => saveDraft(user.id, { file, transition, music, voice, clips, adjust, fade, trim, filter, frame, volume, speed, quality, texts, caps, coverT, caption, audience, pollOn, pollQ, pollOpts }), 1200);
+    const t = setTimeout(() => saveDraft(user.id, { file, transition, music, voice, clips, adjust, fade, output, trim, filter, frame, volume, speed, quality, texts, caps, coverT, caption, audience, pollOn, pollQ, pollOpts }), 1200);
     return () => clearTimeout(t);
-  }, [user?.id, remixId, file, done, step, trim, filter, frame, volume, speed, quality, voice, clips, adjust, fade, transition, music, texts, caps, coverT, caption, audience, pollOn, pollQ, pollOpts]);
+  }, [user?.id, remixId, file, done, step, trim, filter, frame, volume, speed, quality, voice, clips, adjust, fade, output, transition, music, texts, caps, coverT, caption, audience, pollOn, pollQ, pollOpts]);
   useEffect(() => { if (vref.current) vref.current.playbackRate = speed; }, [speed, playing, objUrl, step]);
   const clipIds = useRef(new Map());
   const addClip = async (f) => {
@@ -346,7 +354,7 @@ export default function FlashStudio() {
     const d = draft;
     await handleFile(d.file);
     setTrim(d.trim); setFilter(d.filter); setFrame(d.frame); setVolume(d.volume); setSpeed(d.speed); setQuality(d.quality);
-    setVoice(d.voice || null); setClips(d.clips || []); setAdjust(d.adjust || NO_ADJUST); setFade(!!d.fade); setTransition(d.transition || ''); setMusic(d.music || null); setTexts(d.texts); setCaps(d.caps); setCoverT(d.coverT); setCaption(d.caption); setAudience(d.audience);
+    setVoice(d.voice || null); setClips(d.clips || []); setAdjust(d.adjust || NO_ADJUST); setFade(!!d.fade); setOutput(d.output || { res: 720, fps: 0, reverse: false }); setTransition(d.transition || ''); setMusic(d.music || null); setTexts(d.texts); setCaps(d.caps); setCoverT(d.coverT); setCaption(d.caption); setAudience(d.audience);
     setPollOn(d.pollOn); setPollQ(d.pollQ); setPollOpts(d.pollOpts); setDraft(null);
   };
 
@@ -479,9 +487,16 @@ export default function FlashStudio() {
   const patchCap = (id, v) => setCaps((arr) => arr.map((c) => (c.id === id ? { ...c, ...v } : c)));
   const capNow = caps.find((c) => now - trim.start >= c.s && now - trim.start < c.e);
 
+  // A fast double tap must never post twice (state updates too late to stop it).
+  const publish = async (opts) => {
+    if (publishLock.current) return;
+    publishLock.current = true;
+    try { await runPublish(opts); } finally { publishLock.current = false; }
+  };
+
   /* ── publish ── */
   const fileKey = file ? file.name + ':' + file.size + ':' + file.lastModified : '';
-  const publish = async (opts = {}) => {
+  const runPublish = async (opts = {}) => {
     if (busy || !file || !user) return;
     if (trimLen < MIN_LEN || totalLen / speed > MAX_LEN + 0.5) { setError('Pick between 1 second and 3 minutes.'); return; }
     if (caption.length > 500) { setError('Caption is too long.'); return; }
@@ -524,7 +539,7 @@ export default function FlashStudio() {
           if (!id) throw new Error('Music upload failed.');
           track = { id, volume: music.volume };
         }
-        const edited = buildEditUrl(up.url, { trim, meta, filter, frame, volume, texts, speed, quality, voiceId, clips: joined, adjust, fade, transition, music: track });
+        const edited = buildEditUrl(up.url, { trim, meta, filter, frame, volume, texts, speed, quality, voiceId, clips: joined, adjust, fade, output, transition, music: track });
         setPhase('process');
         const ok = await verifyPlayable(edited);
         if (cancelRef.current) throw Object.assign(new Error('Cancelled'), { name: 'AbortError' });
@@ -950,6 +965,15 @@ export default function FlashStudio() {
               {!remixId && (<>
                 <p className="text-[13px] font-bold">Playback speed</p>
                 <div className="flex gap-2">{[0.5, 1, 1.5, 2].map((v) => <Pill key={v} active={speed === v} onClick={() => setSpeed(v)}>{v}x</Pill>)}</div>
+              </>)}
+              <p className="text-[13px] font-bold">Resolution</p>
+              <div className="flex gap-2">{[720, 1080].map((v) => <Pill key={v} active={output.res === v} onClick={() => setOutput({ ...output, res: v })}>{v}p</Pill>)}</div>
+              <p className="text-[13px] font-bold">Frames per second</p>
+              <div className="flex gap-2">{[[0, 'Original'], [24, '24'], [30, '30']].map(([v, l]) => <Pill key={v} active={output.fps === v} onClick={() => setOutput({ ...output, fps: v })}>{l}</Pill>)}</div>
+              {!remixId && (<>
+                <p className="text-[13px] font-bold">Reverse video</p>
+                <div className="flex gap-2"><Pill active={output.reverse} onClick={() => setOutput({ ...output, reverse: !output.reverse })}>{output.reverse ? 'On' : 'Off'}</Pill></div>
+                <p className="text-[11px] opacity-70">You will see it reversed after publishing.</p>
               </>)}
               <p className="text-[13px] font-bold">Export quality</p>
               <div className="flex gap-2">{[['q_auto:eco', 'Data saver'], ['q_auto', 'Standard'], ['q_auto:best', 'Best']].map(([v, l]) => <Pill key={v} active={quality === v} onClick={() => setQuality(v)}>{l}</Pill>)}</div>

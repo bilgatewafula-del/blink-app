@@ -1,7 +1,8 @@
+import useBackClose from '../../hooks/useBackClose';
 // src/components/stories/StoryRail.js — the status strip on the home feed
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Camera } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import Avatar from '../Avatar';
@@ -104,40 +105,17 @@ export default function StoryRail() {
     setRows(drop);
   }, []);
 
+  useBackClose(!!viewer, () => { setViewer(null); load(); });
+  useBackClose(!!composer, () => setComposer(false));
+
   if (!me) return null;
 
   return (
     <>
-      {/* Create a moment — expressive violet→rose action; opens the existing StoryComposer */}
-      <div className="px-3 pt-3">
-        <button
-          onClick={() => setComposer(true)}
-          aria-label="Create a moment"
-          className="group block w-full rounded-[20px] p-[2px] text-left active:scale-[0.99] transition-transform shadow-[0_4px_14px_rgba(124,58,237,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0D1C]"
-          style={{ background: 'linear-gradient(135deg, #7C3AED 0%, #C026D3 50%, #E11D48 100%)' }}
-        >
-          <span className="relative flex items-center gap-3.5 rounded-[18px] px-3.5 py-3 overflow-hidden" style={{ background: 'linear-gradient(135deg, var(--bl-story-a) 0%, var(--bl-story-b) 100%)' }}>
-            {/* camera-lens rings */}
-            <span aria-hidden="true" className="absolute -right-8 -top-8 w-28 h-28 rounded-full border-[10px] border-[#7C3AED]/10" />
-            <span aria-hidden="true" className="absolute -right-3 -top-3 w-16 h-16 rounded-full border-[6px] border-[#E11D48]/10" />
-
-            <span className="relative w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm" style={{ background: 'linear-gradient(135deg, #7C3AED, #E11D48)' }}>
-              <Plus size={26} className="text-white" strokeWidth={2.8} />
-              <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full border-2 flex items-center justify-center" style={{ background: 'var(--bl-card)', borderColor: 'var(--bl-story-a)' }}>
-                <Camera size={13} className="text-[#E11D48]" strokeWidth={2.4} />
-              </span>
-            </span>
-
-            <span className="relative flex-1 min-w-0">
-              <span className="block bl-text font-extrabold text-[17px] leading-tight tracking-tight">Create a moment</span>
-              <span className="block bl-sub text-[13.5px] font-medium mt-1 leading-snug">Share a photo, text or moment with your friends</span>
-            </span>
-          </span>
-        </button>
-      </div>
 
       {/* Status rail: your moment first, then your friends' moments */}
       <div className="mx-3 mt-3 bl-story-card rounded-2xl">
+        <h2 className="bl-text font-bold text-[15px] px-3.5 pt-3">Status</h2>
         <div className="flex gap-2 overflow-x-auto px-2.5 pt-2.5 pb-2" style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
           <Ring group={ownGroup} own onOpen={() => (own ? open(own) : setComposer(true))} onAdd={() => setComposer(true)} />
           {sponsoredStory && <SponsoredStory campaign={sponsoredStory} viewerId={me} />}

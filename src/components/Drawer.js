@@ -5,12 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { formatNumber } from '../utils/formatNumber';
 import { getActivePlan, PLANS } from '../utils/paymentUtils';
 import VerifiedBadge from './VerifiedBadge';
-import {
-  X, Home, Compass, Bell, MessageCircle, User,
-  Settings, HelpCircle, Info, Bookmark, Zap,
-  Shield, DollarSign, CheckCircle, Building2,
-  Coins, Star, LogOut, ChevronRight, Bot, Store, Landmark, Briefcase, ShoppingBag, CalendarDays, Handshake, Percent, LayoutGrid, Palette, Trophy,
-} from 'lucide-react';
+import { X, Home, Compass, Bell, MessageCircle, User, Settings, HelpCircle, Info, Shield, DollarSign, CheckCircle, Building2, Coins, Star, LogOut, ChevronRight, Store, Landmark, Briefcase, ShoppingBag, CalendarDays, Handshake, Percent, LayoutGrid, Palette, Trophy } from 'lucide-react';
+import useBackClose from '../hooks/useBackClose';
 
 export default function Drawer({ isOpen, onClose }) {
   const navigate              = useNavigate();
@@ -29,6 +25,8 @@ export default function Drawer({ isOpen, onClose }) {
   useEffect(() => {
     if (isOpen) { setMounted(true); setClosing(false); }
   }, [isOpen]);
+
+  useBackClose(isOpen, () => requestClose());
 
   const requestClose = () => {
     setClosing(true);
@@ -75,7 +73,7 @@ export default function Drawer({ isOpen, onClose }) {
   const planInfo    = PLANS[activePlan];
   const isAdmin     = ['blink','admin','moderator'].includes(profile?.role);
 
-  const go = (path) => { requestClose(); setTimeout(() => navigate(path), 0); };
+  const go = (path) => { requestClose(); setTimeout(() => navigate(path, { replace: !!window.history.state?.overlays }), 0); };
 
   const handleSignOut = async () => {
     requestClose();
@@ -85,12 +83,9 @@ export default function Drawer({ isOpen, onClose }) {
   const MAIN = [
     { icon: Home,         label: 'Home',           path: '/'              },
     { icon: Compass,      label: 'Discover',        path: '/discover'      },
-    { icon: Zap,          label: 'Vibes',           path: '/vibes'         },
     { icon: MessageCircle,label: 'Chats',           path: '/chats'         },
     { icon: Bell,         label: 'Notifications',   path: '/notifications' },
     { icon: User,         label: 'My Profile',      path: '/profile'       },
-    { icon: Bookmark,     label: 'Saved Posts',     path: '/saved'         },
-    { icon: Bot,          label: 'B-Link AI',       path: '/ai'            },
   ];
 
   const MONETISE = [
@@ -148,7 +143,7 @@ export default function Drawer({ isOpen, onClose }) {
         <div className="flex items-center justify-between px-4 pt-5 pb-4 border-b border-[#E2E8F0]">
           <button
             onClick={() => go('/profile')}
-            className="flex items-center gap-3 flex-1 min-w-0"
+            className="flex items-center gap-3 flex-1 min-w-0 text-left"
           >
             {profile?.avatar_url ? (
               <img src={profile.avatar_url} alt="" className="w-12 h-12 rounded-full object-cover flex-shrink-0" />
@@ -196,7 +191,7 @@ export default function Drawer({ isOpen, onClose }) {
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto py-2 scrollbar-none">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain select-none py-2">
           <div className="px-2 mb-1">
             {MAIN.map(item => (
               <NavItem key={item.path} item={item} onPress={() => go(item.path)} active={location.pathname === item.path} />

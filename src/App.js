@@ -22,7 +22,6 @@ const Verify2FA = lazy(() => import('./pages/auth/Verify2FA'));
 const Home               = lazy(() => import('./pages/feed/Home'));
 const Discover           = lazy(() => import('./pages/discover/Discover'));
 const BFlash             = lazy(() => import('./pages/flash/BFlash'));
-const Series             = lazy(() => import('./pages/flash/Series'));
 const FlashStudio        = lazy(() => import('./pages/flash/FlashStudio'));
 const MyVideos           = lazy(() => import('./pages/flash/MyVideos'));
 const Notifications      = lazy(() => import('./pages/notifications/Notifications'));
@@ -110,10 +109,7 @@ function ComingSoon({ title }) {
     </div>
   );
 }
-const SavedPosts = () => <ComingSoon title="Saved Posts" />;
-const BLinkAI    = () => <ComingSoon title="B-Link AI"   />;
 const NewsPage   = () => <ComingSoon title="News"         />;
-const VibesPage  = () => <ComingSoon title="Vibes"        />;
 
 /* ── Loaders ── */
 function PageLoader() {
@@ -237,7 +233,6 @@ function AppShell() {
           <Route path="/"              element={<ProtectedRoute><Home /></ProtectedRoute>} />
           <Route path="/discover"      element={<ProtectedRoute><Discover /></ProtectedRoute>} />
           <Route path="/flash"         element={<ProtectedRoute><BFlash /></ProtectedRoute>} />
-          <Route path="/flash/series"  element={<ProtectedRoute><Series /></ProtectedRoute>} />
           <Route path="/flash/create"  element={<ProtectedRoute><FlashStudio /></ProtectedRoute>} />
           <Route path="/flash/me"      element={<ProtectedRoute><MyVideos /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
@@ -250,13 +245,10 @@ function AppShell() {
           <Route path="/edit-profile"  element={<ProtectedRoute><EditProfile /></ProtectedRoute>} />
 
           {/* Drawer routes */}
-          <Route path="/saved"    element={<ProtectedRoute><SavedPosts /></ProtectedRoute>} />
-          <Route path="/ai"       element={<ProtectedRoute><BLinkAI /></ProtectedRoute>} />
           <Route path="/news"     element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
           <Route path="/help"     element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
           <Route path="/about"    element={<ProtectedRoute><AboutPage /></ProtectedRoute>} />
-          <Route path="/vibes"    element={<ProtectedRoute><VibesPage /></ProtectedRoute>} />
 
           {/* Admin */}
           <Route path="/admin"          element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />
