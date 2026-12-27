@@ -28,6 +28,7 @@ import { getPref } from '../lib/prefs';
 import {
   requestPostState, patchPostState, requestQuotedPost, isPostHidden, isUserMuted, hidePost, muteUser, recordShare, toggleSave,
 } from '../lib/posts';
+import { hasMutedWord } from '../lib/tools';
 
 /* ── One active video at a time ── */
 let globalActiveVideoId = null;
@@ -846,6 +847,7 @@ function PostCard({
   const getReactionEmoji = () => REACTIONS.find(r => r.type === reaction)?.emoji || null;
 
   if (isPostHidden(post.id) || isUserMuted(post.user_id)) return null;
+  if (post.user_id !== user?.id && hasMutedWord(post.caption)) return null;
 
   return (
     <>

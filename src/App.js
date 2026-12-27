@@ -5,6 +5,8 @@ import BottomNav from './components/BottomNav';
 import NetworkBanner from './components/NetworkBanner';
 import PushBridge from './components/PushBridge';
 import ChatBridge from './components/ChatBridge';
+import UpdateGate from './components/UpdateGate';
+import AppExtras from './components/AppExtras';
 import ErrorBoundary from './components/ErrorBoundary';
 import { startPresence, stopPresence } from './lib/presence';
 import { supabase } from './lib/supabaseClient';
@@ -97,19 +99,16 @@ const SettingsPage = lazy(() => import('./pages/settings/SettingsPage'));
 const HelpPage     = lazy(() => import('./pages/help/HelpCenter'));
 const AboutPage    = lazy(() => import('./pages/about/AboutPage'));
 
-/* ── Still coming soon ── */
-function ComingSoon({ title }) {
-  const nav = typeof window !== 'undefined' ? null : null;
-  return (
-    <div className="min-h-screen bg-[#E6E9F6] flex flex-col items-center justify-center gap-4 px-6">
-      <p className="text-5xl">🚧</p>
-      <p className="text-[#111827] font-bold text-xl">{title}</p>
-      <p className="text-[#64748B] text-sm text-center">Coming soon!</p>
-      <button onClick={() => window.history.back()} className="mt-2 bg-[#7C3AED] text-white px-6 py-2.5 rounded-full font-bold text-sm">← Go Back</button>
-    </div>
-  );
-}
-const NewsPage   = () => <ComingSoon title="News"         />;
+const Opportunities = lazy(() => import('./pages/tools/Opportunities'));
+const HashtagFeed   = lazy(() => import('./pages/discover/HashtagFeed'));
+const tool = (file, name) => lazy(() => file().then((m) => ({ default: m[name] })));
+const postLists = () => import('./pages/tools/PostLists');
+const smallTools = () => import('./pages/tools/SmallTools');
+const SavedPosts = tool(postLists, 'SavedPosts');
+const Memories   = tool(postLists, 'Memories');
+const MyQr       = tool(smallTools, 'MyQr');
+const MutedWords = tool(smallTools, 'MutedWords');
+const ScreenTime = tool(smallTools, 'ScreenTime');
 
 /* ── Loaders ── */
 function PageLoader() {
@@ -217,6 +216,8 @@ function AppShell() {
       <PushBridge />
       <ReferralClaim />
       <ChatBridge />
+      <UpdateGate />
+      <AppExtras />
       <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         <Routes>
@@ -245,7 +246,13 @@ function AppShell() {
           <Route path="/edit-profile"  element={<ProtectedRoute><EditProfile /></ProtectedRoute>} />
 
           {/* Drawer routes */}
-          <Route path="/news"     element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
+          <Route path="/opportunities" element={<ProtectedRoute><Opportunities /></ProtectedRoute>} />
+          <Route path="/saved" element={<ProtectedRoute><SavedPosts /></ProtectedRoute>} />
+          <Route path="/memories" element={<ProtectedRoute><Memories /></ProtectedRoute>} />
+          <Route path="/my-qr" element={<ProtectedRoute><MyQr /></ProtectedRoute>} />
+          <Route path="/muted-words" element={<ProtectedRoute><MutedWords /></ProtectedRoute>} />
+          <Route path="/screen-time" element={<ProtectedRoute><ScreenTime /></ProtectedRoute>} />
+          <Route path="/hashtag/:tag" element={<ProtectedRoute><HashtagFeed /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
           <Route path="/help"     element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
           <Route path="/about"    element={<ProtectedRoute><AboutPage /></ProtectedRoute>} />

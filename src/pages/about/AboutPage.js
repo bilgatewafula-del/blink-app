@@ -9,6 +9,8 @@ import {
 } from '../../config/appInfo';
 import { useInstallPrompt, isInstalled, isIos, reloadLatest } from '../../lib/pwa';
 import { goBack } from '../../lib/nav';
+import UpdateCard from '../../components/UpdateCard';
+import { useUpdate, isAndroidApp } from '../../lib/updateChecker';
 
 const FEATURES = [
   { Icon: ImageIcon, title: 'Posts', desc: 'Share photos, videos and thoughts with your community' },
@@ -133,6 +135,9 @@ export default function AboutPage() {
   const [toast, setToast] = useState('');
   const { canInstall, install } = useInstallPrompt();
   const installed = isInstalled();
+  const android = isAndroidApp();
+  const update = useUpdate();
+  const shownVersion = android ? (update.installed?.version || '—') : APP_VERSION;
 
   const say = (t) => { setToast(t); setTimeout(() => setToast(''), 2400); };
   const share = async () => {
@@ -156,10 +161,12 @@ export default function AboutPage() {
         </div>
         <h2 className="text-[#111827] font-black text-3xl tracking-tight">{APP_NAME}</h2>
         <p className="text-[#6D28D9] font-semibold text-sm mt-1">{APP_TAGLINE}</p>
-        <span className="text-[#94A3B8] text-xs bg-[#F1F5F9] px-3 py-1 rounded-full mt-3">Version {APP_VERSION}</span>
+        <span className="text-[#94A3B8] text-xs bg-[#F1F5F9] px-3 py-1 rounded-full mt-3">Version {shownVersion}</span>
       </div>
 
       <div className="px-4 space-y-4">
+        {android && <UpdateCard />}
+
         <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-4">
           <p className="text-[#111827] font-bold text-sm mb-2">What is {APP_NAME}?</p>
           <p className="text-[#64748B] text-[13px] leading-relaxed">
@@ -190,14 +197,14 @@ export default function AboutPage() {
         <div>
           <p className="text-[#64748B] text-[11px] font-bold uppercase tracking-widest mb-2">The app</p>
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl overflow-hidden divide-y divide-[#E2E8F0]">
-            {installed ? (
+            {android ? null : installed ? (
               <Row icon={Smartphone} label="Installed on this device" right={<CheckCircle2 size={18} className="text-[#10B981]" />} onClick={() => {}} />
             ) : canInstall ? (
               <Row icon={Download} label={`Install ${APP_NAME}`} sub="Add it to your home screen for a full-screen app" onClick={async () => { if (await install()) say('Installed'); }} />
             ) : isIos() ? (
               <Row icon={Download} label={`Install ${APP_NAME}`} sub="Tap Share, then Add to Home Screen" onClick={() => say('Tap Share, then Add to Home Screen')} />
             ) : null}
-            <Row icon={RefreshCw} label="Get the latest version" sub="Reloads the app with the newest updates" onClick={reloadLatest} />
+            <Row icon={RefreshCw} label="Refresh app content" sub={android ? 'Reloads screens and data. Does not update the APK.' : 'Reloads the app with the newest web updates'} onClick={reloadLatest} />
             <Row icon={Share2} label={`Invite friends to ${APP_NAME}`} onClick={share} />
           </div>
         </div>

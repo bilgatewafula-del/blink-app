@@ -19,6 +19,7 @@ import {
 } from '../../lib/authSecurity';
 import { APP_NAME } from '../../config/appInfo';
 import { goBack } from '../../lib/nav';
+import { useUpdate } from '../../lib/updateChecker';
 import { usePushStatus, sendLocalTest } from '../../lib/push';
 
 let settingsCache = null;
@@ -370,6 +371,8 @@ function DangerSheet({ title, text, confirmWord, button, onConfirm, onClose }) {
 /* ═════════════ the page ═════════════ */
 export default function SettingsPage() {
   const navigate = useNavigate();
+  const update = useUpdate();
+  const hasUpdate = update.status === 'available' || update.status === 'required';
   const location = useLocation();
   const { user, profile, signOut } = useAuth();
   const prefs = usePrefs();
@@ -571,7 +574,8 @@ export default function SettingsPage() {
 
       <Section title={`About ${APP_NAME}`}>
         <Row icon={LifeBuoy} label="Help Center" sub="FAQ and contact support" onPress={() => navigate('/help')} />
-        <Row icon={Info} label={`About ${APP_NAME}`} sub="Version, legal and updates" onPress={() => navigate('/about')} />
+        <Row icon={Info} label={`About ${APP_NAME}`} sub="Version, legal and updates" onPress={() => navigate('/about')}
+          right={hasUpdate ? <span className="text-[11px] font-bold text-white bg-[#7C3AED] rounded-full px-2.5 py-1 flex-shrink-0">Update</span> : null} />
         <Row icon={Share2} label={`Invite friends to ${APP_NAME}`} onPress={shareApp} />
       </Section>
 

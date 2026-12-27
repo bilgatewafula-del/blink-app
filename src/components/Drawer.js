@@ -107,6 +107,15 @@ export default function Drawer({ isOpen, onClose }) {
     { icon: Percent,      label: 'Affiliate',       path: '/affiliate'     },
   ];
 
+  const TOOLS = [
+    { icon: Briefcase,    label: 'Opportunities',   path: '/opportunities' },
+    { icon: Star,         label: 'Saved posts',     path: '/saved'         },
+    { icon: CalendarDays, label: 'Memories',        path: '/memories'      },
+    { icon: User,         label: 'My QR code',      path: '/my-qr'         },
+    { icon: Shield,       label: 'Muted words',     path: '/muted-words'   },
+    { icon: Info,         label: 'Screen time',     path: '/screen-time'   },
+  ];
+
   const ADMIN_ITEMS = [
     { icon: Shield,       label: 'Admin Panel',     path: '/admin'          },
     { icon: DollarSign,   label: 'Payments',        path: '/admin/payments' },
@@ -194,6 +203,13 @@ export default function Drawer({ isOpen, onClose }) {
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain select-none py-2">
           <div className="px-2 mb-1">
             {MAIN.map(item => (
+              <NavItem key={item.path} item={item} onPress={() => go(item.path)} active={location.pathname === item.path} />
+            ))}
+          </div>
+
+          <SectionLabel label="My tools" />
+          <div className="px-2 mb-1">
+            {TOOLS.map(item => (
               <NavItem key={item.path} item={item} onPress={() => go(item.path)} active={location.pathname === item.path} />
             ))}
           </div>

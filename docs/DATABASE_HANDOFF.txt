@@ -1,0 +1,65 @@
+B-LINK DATABASE + SIGNING HANDOFF (for ChatGPT)
+Supabase project: blink-app (ref nhxymqfpweywwylxmuju). Project folder: C:\Dev\blink-app
+
+RULES
+- First inspect the schema. Confirm public.users has columns id (= auth.uid()) and role
+  (values blink, admin, moderator, user), and that normal users CANNOT change their own role.
+  If either is not true, stop and report before running anything.
+- Do not alter existing tables, policies, payments or auth. Never expose service_role.
+- Run once, as a migration named b_link_opportunities. If public.opportunities exists, report it.
+
+SQL
+create table public.opportunities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  title text not null check (char_length(title) between 5 and 120),
+  organisation text not null check (char_length(organisation) between 2 and 120),
+  category text not null check (category in ('job','internship','scholarship','gig','event')),
+  location text not null default '' check (char_length(location) <= 80),
+  apply_url text not null check (apply_url ~ '^https://' and char_length(apply_url) <= 500),
+  deadline date,
+  description text not null check (char_length(description) between 20 and 2000),
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now()
+);
+create index opportunities_list_idx on public.opportunities (status, created_at desc);
+create index opportunities_user_idx on public.opportunities (user_id);
+
+create function public.is_opportunity_moderator() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $$
+  select exists (select 1 from public.users where id = auth.uid() and role::text in ('blink','admin','moderator'));
+$$;
+create function public.opportunity_pending_count() returns integer
+language sql stable security definer set search_path = pg_catalog, public as $$
+  select count(*)::int from public.opportunities where user_id = auth.uid() and status = 'pending';
+$$;
+revoke all on function public.is_opportunity_moderator(), public.opportunity_pending_count() from public, anon;
+grant execute on function public.is_opportunity_moderator(), public.opportunity_pending_count() to authenticated;
+
+alter table public.opportunities enable row level security;
+revoke all on public.opportunities from anon, authenticated;
+grant select, insert, delete on public.opportunities to authenticated;
+grant update (status) on public.opportunities to authenticated;
+create policy opp_read on public.opportunities for select to authenticated
+  using (status = 'approved' or user_id = auth.uid() or public.is_opportunity_moderator());
+create policy opp_insert on public.opportunities for insert to authenticated
+  with check (user_id = auth.uid() and status = 'pending' and public.opportunity_pending_count() < 5);
+create policy opp_moderate on public.opportunities for update to authenticated
+  using (public.is_opportunity_moderator()) with check (public.is_opportunity_moderator());
+create policy opp_delete on public.opportunities for delete to authenticated
+  using (user_id = auth.uid() or public.is_opportunity_moderator());
+
+VERIFY AND REPORT
+- A normal user can submit (status pending), cannot approve, cannot see others' pending rows.
+- A moderator can approve and delete. A sixth pending submission is refused. anon has no access.
+
+SIGNING (after the database)
+1. Build and sign a new APK from the latest pushed code with the SAME keystore (package com.blink.social,
+   higher versionCode). npm install, npm run build, npx cap sync android first.
+2. Android deep links: create public/.well-known/assetlinks.json using the PUBLIC SHA-256 certificate
+   fingerprint of that keystore (from: apksigner verify --print-certs the-apk), as colon-separated uppercase:
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app",
+"package_name":"com.blink.social","sha256_cert_fingerprints":["AA:BB:..."]}}]
+3. Commit and push it, confirm https://blink-app-ten.vercel.app/.well-known/assetlinks.json returns that JSON,
+   then install the APK and confirm a /post/ link opens in the app.
+Never print or share the keystore or its passwords.
